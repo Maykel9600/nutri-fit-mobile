@@ -9,6 +9,7 @@ import { formatDayLabel, toDateKey } from '@/domain/diary/dates';
 import { weekStart } from '@/domain/summary/weekly';
 import { durationMinutes } from '@/domain/workouts/workouts';
 import { StateView } from '@/ui/components/StateView';
+import { capitalizeFirst } from '@/lib/text';
 import { colors, radius, spacing } from '@/ui/theme';
 
 import { sessionDisplayName } from './sessionName';
@@ -143,7 +144,7 @@ function SessionRow({ item, today }: { item: SessionListItem; today: string }) {
       accessibilityRole="button"
     >
       <View style={styles.flex}>
-        <Text style={styles.rowDate}>{formatDayLabel(item.date, today)}</Text>
+        <Text style={styles.rowDate}>{capitalizeFirst(formatDayLabel(item.date, today))}</Text>
         <Text style={styles.rowTitle}>{sessionDisplayName(item)}</Text>
         <Text style={styles.muted}>{parts.join(' · ')}</Text>
       </View>
@@ -210,7 +211,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: spacing(4),
   },
-  rowDate: { color: colors.muted, fontSize: 12, textTransform: 'capitalize' },
+  rowDate: { color: colors.muted, fontSize: 12 },
   rowTitle: { color: colors.text, fontSize: 16, fontWeight: '600', marginVertical: 2 },
   muted: { color: colors.muted, fontSize: 13 },
   badge: {

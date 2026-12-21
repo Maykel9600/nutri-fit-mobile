@@ -10,6 +10,7 @@ import { mealLabel, type MealEntry } from '@/domain/diary/types';
 import { buildNutritionPlan } from '@/domain/nutrition/calculations';
 import { useProfileStore } from '@/features/profile/useProfileStore';
 import { StateView } from '@/ui/components/StateView';
+import { capitalizeFirst } from '@/lib/text';
 import { colors, radius, spacing } from '@/ui/theme';
 
 import { DailyTotalsCard } from './DailyTotalsCard';
@@ -46,7 +47,7 @@ export function DiaryScreen() {
           style={styles.dayLabelBox}
         >
           <Text style={styles.dayLabel} accessibilityRole="header">
-            {formatDayLabel(date, today)}
+            {capitalizeFirst(formatDayLabel(date, today))}
           </Text>
           {date !== today ? <Text style={styles.backToday}>Volver a hoy</Text> : null}
         </Pressable>
@@ -142,7 +143,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing(3),
   },
   dayLabelBox: { alignItems: 'center', flex: 1 },
-  dayLabel: { color: colors.text, fontSize: 22, fontWeight: '700', textTransform: 'capitalize' },
+  dayLabel: { color: colors.text, fontSize: 22, fontWeight: '700' },
   backToday: { color: colors.primary, fontSize: 12 },
   content: { padding: spacing(4), paddingTop: 0, gap: spacing(4), paddingBottom: spacing(12) },
   emptyHint: { color: colors.muted, textAlign: 'center' },

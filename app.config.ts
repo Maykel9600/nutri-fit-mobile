@@ -23,6 +23,7 @@ const config: ExpoConfig = {
     predictiveBackGestureEnabled: false,
   },
   plugins: [
+    './plugins/with-short-cmake-paths',
     'expo-router',
     'expo-sqlite',
     [

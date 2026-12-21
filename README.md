@@ -14,7 +14,7 @@ App móvil (Android e iOS) de **nutrición, suplementación orientativa, entrena
 | 4 | Suplementación, checklist de hábitos y racha | ✅ |
 | 5 | Tracker de entrenamientos | ✅ |
 | 6 | Resumen semanal y datos demo | ✅ |
-| 7 | QA, capturas, APK de preview | ⏳ |
+| 7 | QA, capturas, APK de preview | ✅ |
 
 ## Funcionalidades
 
@@ -138,7 +138,7 @@ cd android
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-> **Windows:** si el proyecto está en una ruta larga, CMake falla con `CXX1428 … prefab_command.bat` (límite de 260 caracteres). Compila desde una unidad virtual corta: `subst N: "C:\ruta\larga\nutrifit"` y después `cd N:\android`. Al terminar, `subst N: /d`.
+> **Windows:** si el proyecto está en una ruta larga, CMake falla con `CXX1428 … prefab_command.bat` (límite de 260 caracteres de Windows). Clona el repo en una ruta corta, por ejemplo `C:\dev\nutri-fit-mobile`. Una unidad virtual con `subst` no sirve: el autolinking de Expo resuelve las rutas reales. El plugin `plugins/with-short-cmake-paths.js` (pasa `-DCMAKE_OBJECT_PATH_MAX=240` a CMake) ya da margen extra para las rutas de los objetos nativos.
 
 > El APK local va firmado con la clave de depuración: sirve para probar y enseñar la app, no para publicarla en Google Play.
 
@@ -152,7 +152,19 @@ npm run lint         # ESLint (config de Expo)
 
 ## Capturas
 
-*Pendiente (día 7):* onboarding y calculadora, diario con progreso de macros, buscador y escáner, hábitos con racha, entrenos y resumen semanal. Se guardarán en `docs/screenshots/`.
+Tomadas del APK de release en un emulador Android (Pixel, API 36) con los datos de ejemplo cargados.
+
+| Hoy | Buscador | Diario |
+|---|---|---|
+| <img src="docs/screenshots/01-hoy.png" width="240" alt="Pantalla Hoy con calorías, macros, hábitos, entreno y resumen semanal"> | <img src="docs/screenshots/03-buscador.png" width="240" alt="Buscador de alimentos de Open Food Facts con macros por 100 g"> | <img src="docs/screenshots/02-diario.png" width="240" alt="Diario de comidas con totales frente al objetivo"> |
+
+| Hábitos y racha | Entrenos | Detalle de entreno |
+|---|---|---|
+| <img src="docs/screenshots/05-habitos.png" width="240" alt="Hábitos diarios con racha y tira de 7 días"> | <img src="docs/screenshots/06-entrenos.png" width="240" alt="Historial de entrenos con volumen y duración"> | <img src="docs/screenshots/07-entreno-detalle.png" width="240" alt="Detalle de un entreno con series y récords"> |
+
+| Resumen semanal | Suplementación | Perfil |
+|---|---|---|
+| <img src="docs/screenshots/08-resumen-semanal.png" width="240" alt="Resumen semanal con gráfico de calorías por día y objetivo"> | <img src="docs/screenshots/09-suplementos.png" width="240" alt="Pauta orientativa de suplementación con aviso médico"> | <img src="docs/screenshots/04-perfil.png" width="240" alt="Calculadora de perfil con TMB, TDEE y macros"> |
 
 ## Aviso
 

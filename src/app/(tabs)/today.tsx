@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { toDateKey } from '@/domain/diary/dates';
-import { weekStart } from '@/domain/summary/weekly';
+import { weekStart, type WeeklySummary } from '@/domain/summary/weekly';
 import { suggestMeal, sumNutrients } from '@/domain/diary/diary';
 import { mealLabel } from '@/domain/diary/types';
 import { buildNutritionPlan } from '@/domain/nutrition/calculations';
@@ -112,15 +112,7 @@ export default function TodayTab() {
           <Ionicons name="stats-chart-outline" size={26} color={colors.primary} />
           <View style={styles.flex}>
             <Text style={styles.cardTitle}>Resumen semanal</Text>
-            <Text style={styles.muted}>
-              {weekly.week
-                ? [
-                    weekly.week.loggedDays ? `media ${weekly.week.avgKcal.toLocaleString('es-ES')} kcal` : 'sin comidas',
-                    `${weekly.week.workouts} ${weekly.week.workouts === 1 ? 'entreno' : 'entrenos'}`,
-                    `hábitos ${weekly.week.habitDays}/${weekly.week.elapsedDays} días`,
-                  ].join(' · ')
-                : 'Tu semana de un vistazo'}
-            </Text>
+            <Text style={styles.muted}>{weeklyLine(weekly.week, weekly.previous)}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.muted} />
         </Pressable>
@@ -150,3 +142,19 @@ const styles = StyleSheet.create({
   cardTitle: { color: colors.text, fontWeight: '600', fontSize: 16 },
   muted: { color: colors.muted, fontSize: 13 },
 });
+
+/**
+ * Línea de la tarjeta semanal. Si la semana acaba de empezar (sin días cerrados ni entrenos),
+ * resume la anterior en vez de mostrar ceros.
+ */
+function weeklyLine(week?: WeeklySummary, previous?: WeeklySummary): string {
+  if (!week) return 'Tu semana de un vistazo';
+  const fresh = week.loggedDays === 0 && week.workouts === 0 && week.elapsedDays === 0;
+  const w = fresh && previous && (previous.loggedDays > 0 || previous.workouts > 0) ? previous : week;
+  const parts = [
+    w.loggedDays ? `media ${w.avgKcal.toLocaleString('es-ES')} kcal` : 'sin comidas',
+    `${w.workouts} ${w.workouts === 1 ? 'entreno' : 'entrenos'}`,
+  ];
+  if (w.elapsedDays > 0) parts.push(`hábitos ${w.habitDays}/${w.elapsedDays} días`);
+  return (w === previous ? 'Semana pasada: ' : '') + parts.join(' · ');
+}

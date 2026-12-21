@@ -5,13 +5,13 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { addDays, formatDayLabel, toDateKey } from '@/domain/diary/dates';
 import { formatWeekRange, weekStart, type DaySummary, type Insight, type WeeklySummary } from '@/domain/summary/weekly';
 import { StateView } from '@/ui/components/StateView';
+import { capitalizeFirst } from '@/lib/text';
 import { colors, radius, spacing } from '@/ui/theme';
 
 import { KcalWeekChart } from './KcalWeekChart';
 import { useWeeklySummary } from './summaryQueries';
 
 const fmt = (n: number) => n.toLocaleString('es-ES');
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function defaultSelection(week: WeeklySummary, today: string): string {
   if (week.days.some((d) => d.date === today)) return today;
@@ -101,7 +101,7 @@ export function WeeklySummaryScreen() {
           <Text style={styles.cardTitle}>Calorías por día</Text>
           <Text style={styles.muted}>
             {week.loggedDays
-              ? `${week.kcalOnTargetDays}/${week.loggedDays} días cerrados en objetivo (±10 %)`
+              ? `${week.kcalOnTargetDays}/${week.loggedDays} días cerrados en objetivo (±10\u00a0%)`
               : week.days.some((d) => d.kcalStatus === 'today')
                 ? 'sin días cerrados todavía'
                 : 'sin comidas registradas'}
@@ -165,7 +165,7 @@ const STATUS_TEXT: Record<DaySummary['kcalStatus'], string> = {
 };
 
 function DayDetail({ day, today }: { day: DaySummary; today: string }) {
-  const label = capitalize(formatDayLabel(day.date, today));
+  const label = capitalizeFirst(formatDayLabel(day.date, today));
   if (day.kcalStatus === 'future') {
     return <Text style={styles.detail}>{label}: aún no ha llegado.</Text>;
   }
@@ -201,7 +201,7 @@ function TableRow({ day, today }: { day: DaySummary; today: string }) {
   return (
     <View style={[styles.row, future && styles.futureRow]}>
       <Text style={styles.cellDay} numberOfLines={1}>
-        {capitalize(label)}
+        {capitalizeFirst(label)}
       </Text>
       <Text style={styles.cell}>
         {day.kcal > 0 ? fmt(day.kcal) : '—'}

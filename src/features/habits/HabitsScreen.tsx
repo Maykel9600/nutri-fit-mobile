@@ -17,6 +17,7 @@ import {
   type ValuesByDate,
 } from '@/domain/habits/habits';
 import { StateView } from '@/ui/components/StateView';
+import { capitalizeFirst } from '@/lib/text';
 import { colors, radius, spacing } from '@/ui/theme';
 
 import { useHabitsData, useSetHabitValue } from './habitQueries';
@@ -58,7 +59,7 @@ export function HabitsScreen() {
         />
 
         <View style={styles.dayHeader}>
-          <Text style={styles.dayLabel}>{formatDayLabel(date, data.today)}</Text>
+          <Text style={styles.dayLabel}>{capitalizeFirst(formatDayLabel(date, data.today))}</Text>
           <Text style={[styles.dayCount, status.completed && styles.ok]} accessibilityLiveRegion="polite">
             {status.done}/{status.total} hechos{status.completed ? ' · día cumplido ✓' : ''}
           </Text>
@@ -335,7 +336,7 @@ const styles = StyleSheet.create({
   dotText: { color: colors.muted, fontSize: 12, fontWeight: '600' },
   rule: { color: colors.muted, fontSize: 12 },
   dayHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: spacing(2) },
-  dayLabel: { color: colors.text, fontSize: 18, fontWeight: '700', textTransform: 'capitalize' },
+  dayLabel: { color: colors.text, fontSize: 18, fontWeight: '700' },
   dayCount: { color: colors.muted, fontWeight: '600' },
   habitRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing(3) },
   checkArea: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing(3) },

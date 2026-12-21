@@ -95,7 +95,7 @@ describe('weeklyInsights', () => {
   it('detecta exceso de calorías y poca proteína', () => {
     const w = buildWeeklySummary('2026-12-14', full(3000, 100), '2026-12-21', TARGETS);
     const texts = weeklyInsights(w, TARGETS).map((i) => i.text);
-    expect(texts[0]).toContain('superas tu objetivo de calorías en un 20 %');
+    expect(texts[0]).toContain('superas tu objetivo de calorías en un 20\u00a0%');
     expect(texts[1]).toContain('Llegaste a la proteína 0 de 7 días');
   });
 
@@ -108,7 +108,7 @@ describe('weeklyInsights', () => {
       TARGETS,
     );
     const texts = weeklyInsights(week, TARGETS, prev).map((i) => i.text);
-    expect(texts).toContain('7 entrenos; volumen +16 % respecto a la semana anterior.');
+    expect(texts).toContain('7 entrenos; volumen +16\u00a0% respecto a la semana anterior.');
     expect(texts).toContain('Hábitos cumplidos 7 de 7 días.');
   });
 });

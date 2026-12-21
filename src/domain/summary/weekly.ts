@@ -140,7 +140,8 @@ export interface Insight {
   text: string;
 }
 
-const pct = (n: number) => `${Math.round(Math.abs(n) * 100)} %`;
+/** Espacio de no separación: «20 %» nunca se parte entre líneas. */
+const pct = (n: number) => `${Math.round(Math.abs(n) * 100)}\u00a0%`;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Hasta 4 conclusiones accionables, de más a menos importante. */
@@ -166,7 +167,7 @@ export function weeklyInsights(
     } else if (diff < -KCAL_TOLERANCE) {
       out.push({ tone: 'warning', text: `De media te quedas un ${pct(diff)} por debajo de tu objetivo de calorías.` });
     } else {
-      out.push({ tone: 'good', text: 'Tu media de calorías está dentro del objetivo (±10 %).' });
+      out.push({ tone: 'good', text: 'Tu media de calorías está dentro del objetivo (±10\u00a0%).' });
     }
 
     if (week.proteinOnTargetDays < Math.ceil(week.loggedDays / 2)) {

@@ -89,8 +89,11 @@ export interface WorkoutRepository {
   /** Entrenos completados y volumen por día entre dos fechas (incluidas). */
   dailyTotals(from: string, to: string): Promise<{ date: string; workouts: number; volumeKg: number }[]>;
 
-  /** Series de sesiones COMPLETADAS de esos ejercicios, más recientes primero (excluye una sesión). */
-  historyFor(exerciseIds: readonly string[], excludeSessionId: string): Promise<HistorySet[]>;
+  /**
+   * Series de sesiones COMPLETADAS de esos ejercicios ANTERIORES a `sessionId`, más recientes
+   * primero. Así «la última vez» y los récords de un entreno pasado no miran al futuro.
+   */
+  historyFor(exerciseIds: readonly string[], sessionId: string): Promise<HistorySet[]>;
 }
 
 export const workoutRepository: WorkoutRepository = {
@@ -254,7 +257,7 @@ export const workoutRepository: WorkoutRepository = {
     return rows.map((r) => ({ date: r.date, workouts: r.workouts, volumeKg: Math.round(r.volume) }));
   },
 
-  async historyFor(exerciseIds, excludeSessionId) {
+  async historyFor(exerciseIds, sessionId) {
     if (exerciseIds.length === 0) return [];
     const db = await getDb();
     const marks = exerciseIds.map(() => '?').join(', ');
@@ -265,8 +268,9 @@ export const workoutRepository: WorkoutRepository = {
        JOIN exercises e ON e.id = w.exercise_id
        JOIN workout_sessions s ON s.id = w.session_id
        WHERE s.completed = 1 AND s.id <> ? AND w.exercise_id IN (${marks})
+         AND (s.date, s.created_at) < (SELECT date, created_at FROM workout_sessions WHERE id = ?)
        ORDER BY s.date DESC, s.created_at DESC, w.set_index`,
-      [excludeSessionId, ...exerciseIds],
+      [sessionId, ...exerciseIds, sessionId],
     );
     return rows.map((r) => ({ ...toSet(r), date: r.date }));
   },
