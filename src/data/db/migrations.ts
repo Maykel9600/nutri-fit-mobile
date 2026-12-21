@@ -1,0 +1,183 @@
+/** Subconjunto de SQLiteDatabase que necesitan las migraciones (facilita testear con un doble). */
+export interface MigratableDb {
+  execAsync(source: string): Promise<void>;
+  getFirstAsync<T>(source: string): Promise<T | null>;
+  withTransactionAsync(task: () => Promise<void>): Promise<void>;
+}
+
+/**
+ * Cada posición del array es una versión de esquema (índice 0 → v1).
+ * Nunca edites una migración ya publicada: añade una nueva al final.
+ */
+export const MIGRATIONS: readonly string[] = [
+  /* v1 */ `
+  CREATE TABLE profile (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    sex TEXT NOT NULL CHECK (sex IN ('male','female')),
+    age INTEGER NOT NULL,
+    height_cm REAL NOT NULL,
+    weight_kg REAL NOT NULL,
+    activity_level TEXT NOT NULL
+      CHECK (activity_level IN ('sedentary','light','moderate','active','very_active')),
+    goal TEXT NOT NULL CHECK (goal IN ('cut','maintain','bulk')),
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE foods (
+    id TEXT PRIMARY KEY,
+    source TEXT NOT NULL CHECK (source IN ('off','usda','custom')),
+    source_id TEXT NOT NULL,
+    barcode TEXT,
+    name TEXT NOT NULL,
+    brand TEXT,
+    image_url TEXT,
+    kcal_100g REAL NOT NULL,
+    protein_100g REAL NOT NULL DEFAULT 0,
+    carbs_100g REAL NOT NULL DEFAULT 0,
+    fat_100g REAL NOT NULL DEFAULT 0,
+    fiber_100g REAL,
+    serving_g REAL,
+    is_favorite INTEGER NOT NULL DEFAULT 0,
+    last_used_at TEXT,
+    fetched_at TEXT NOT NULL,
+    UNIQUE (source, source_id)
+  );
+  CREATE INDEX idx_foods_barcode ON foods(barcode);
+  CREATE INDEX idx_foods_name ON foods(name);
+
+  CREATE TABLE search_cache (
+    cache_key TEXT PRIMARY KEY,
+    food_ids TEXT NOT NULL,
+    fetched_at TEXT NOT NULL
+  );
+
+  CREATE TABLE meal_entries (
+    id TEXT PRIMARY KEY,
+    date TEXT NOT NULL,
+    meal TEXT NOT NULL CHECK (meal IN ('breakfast','lunch','dinner','snack')),
+    food_id TEXT NOT NULL REFERENCES foods(id),
+    food_name TEXT NOT NULL,
+    grams REAL NOT NULL CHECK (grams > 0),
+    kcal REAL NOT NULL,
+    protein_g REAL NOT NULL,
+    carbs_g REAL NOT NULL,
+    fat_g REAL NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_meal_entries_date ON meal_entries(date);
+
+  CREATE TABLE exercises (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    muscle_group TEXT NOT NULL
+  );
+
+  CREATE TABLE workout_sessions (
+    id TEXT PRIMARY KEY,
+    date TEXT NOT NULL,
+    name TEXT NOT NULL,
+    notes TEXT,
+    completed INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_sessions_date ON workout_sessions(date);
+
+  CREATE TABLE workout_sets (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES workout_sessions(id) ON DELETE CASCADE,
+    exercise_id TEXT NOT NULL REFERENCES exercises(id),
+    set_index INTEGER NOT NULL,
+    reps INTEGER NOT NULL CHECK (reps > 0),
+    weight_kg REAL NOT NULL DEFAULT 0
+  );
+  CREATE INDEX idx_sets_session ON workout_sets(session_id);
+
+  CREATE TABLE habits (
+    id TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('boolean','quantity')),
+    unit TEXT,
+    daily_target REAL,
+    sort_order INTEGER NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE habit_logs (
+    date TEXT NOT NULL,
+    habit_id TEXT NOT NULL REFERENCES habits(id),
+    value REAL NOT NULL,
+    PRIMARY KEY (date, habit_id)
+  );
+
+  INSERT INTO habits (id, label, kind, unit, daily_target, sort_order) VALUES
+    ('water',    'Agua',               'quantity', 'ml',    2500, 1),
+    ('steps',    'Pasos',              'quantity', 'pasos', 8000, 2),
+    ('sleep',    'Sueño',              'quantity', 'h',     7,    3),
+    ('creatine', 'Creatina tomada',    'boolean',  NULL,    NULL, 4),
+    ('workout',  'Entreno completado', 'boolean',  NULL,    NULL, 5);
+  `,
+
+  /* v2: metadatos de la caché de búsquedas (búsquedas recientes y paginación offline) */ `
+  ALTER TABLE search_cache ADD COLUMN source TEXT;
+  ALTER TABLE search_cache ADD COLUMN query TEXT;
+  ALTER TABLE search_cache ADD COLUMN page INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE search_cache ADD COLUMN has_more INTEGER NOT NULL DEFAULT 0;
+  CREATE INDEX idx_search_cache_recent ON search_cache(source, page, fetched_at);
+  `,
+
+  /* v3: entrenamientos (catálogo base, ejercicios propios y duración de la sesión) */ `
+  ALTER TABLE exercises ADD COLUMN is_custom INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE workout_sessions ADD COLUMN started_at TEXT;
+  ALTER TABLE workout_sessions ADD COLUMN finished_at TEXT;
+  CREATE INDEX idx_sets_exercise ON workout_sets(exercise_id);
+  CREATE INDEX idx_sessions_completed ON workout_sessions(completed, date);
+
+  INSERT OR IGNORE INTO exercises (id, name, muscle_group) VALUES
+    ('ex-bench',          'Press banca',                'chest'),
+    ('ex-incline-db',     'Press inclinado mancuernas', 'chest'),
+    ('ex-dips',           'Fondos',                     'chest'),
+    ('ex-pushup',         'Flexiones',                  'chest'),
+    ('ex-fly',            'Aperturas en polea',         'chest'),
+    ('ex-deadlift',       'Peso muerto',                'back'),
+    ('ex-pullup',         'Dominadas',                  'back'),
+    ('ex-row',            'Remo con barra',             'back'),
+    ('ex-lat-pulldown',   'Jalón al pecho',             'back'),
+    ('ex-seated-row',     'Remo en polea baja',         'back'),
+    ('ex-squat',          'Sentadilla',                 'legs'),
+    ('ex-rdl',            'Peso muerto rumano',         'legs'),
+    ('ex-leg-press',      'Prensa de piernas',          'legs'),
+    ('ex-lunge',          'Zancadas',                   'legs'),
+    ('ex-leg-curl',       'Curl femoral',               'legs'),
+    ('ex-hip-thrust',     'Hip thrust',                 'legs'),
+    ('ex-calf',           'Elevación de gemelos',       'legs'),
+    ('ex-ohp',            'Press militar',              'shoulders'),
+    ('ex-lateral-raise',  'Elevaciones laterales',      'shoulders'),
+    ('ex-face-pull',      'Face pull',                  'shoulders'),
+    ('ex-curl',           'Curl de bíceps',             'arms'),
+    ('ex-hammer',         'Curl martillo',              'arms'),
+    ('ex-triceps',        'Extensión de tríceps',       'arms'),
+    ('ex-plank',          'Plancha',                    'core'),
+    ('ex-crunch',         'Crunch en polea',            'core'),
+    ('ex-hanging-raise',  'Elevación de piernas',       'core'),
+    ('ex-run',            'Carrera (minutos)',          'cardio'),
+    ('ex-bike',           'Bicicleta (minutos)',        'cardio');
+  `,
+
+  /* v4: marca los registros de hábitos de demo para poder quitarlos sin tocar los del usuario */ `
+  ALTER TABLE habit_logs ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0;
+  CREATE INDEX idx_meal_entries_date_kcal ON meal_entries(date, kcal);
+  `,
+];
+
+export async function migrate(db: MigratableDb): Promise<number> {
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  const current = row?.user_version ?? 0;
+
+  for (let v = current; v < MIGRATIONS.length; v++) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(MIGRATIONS[v]);
+      await db.execAsync(`PRAGMA user_version = ${v + 1}`);
+    });
+  }
+  return MIGRATIONS.length;
+}

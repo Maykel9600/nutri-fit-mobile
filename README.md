@@ -1,0 +1,159 @@
+# NutriFit
+
+App móvil (Android e iOS) de **nutrición, suplementación orientativa, entrenamientos y hábitos diarios**, construida con React Native + Expo como MVP de portfolio en 7 días.
+
+> ⚠️ NutriFit ofrece información **educativa y orientativa**. No sustituye el asesoramiento médico ni nutricional profesional (médico, dietista-nutricionista o farmacéutico).
+
+## Estado
+
+| Día | Hito | Estado |
+|---|---|---|
+| 1 | Base del proyecto, DB con migraciones, fórmulas con tests, calculadora de perfil | ✅ |
+| 2 | Capa de alimentos (Open Food Facts / USDA) con caché SQLite, modo offline y buscador paginado | ✅ |
+| 3 | Diario de comidas, favoritos, recientes y escáner de código de barras | ✅ |
+| 4 | Suplementación, checklist de hábitos y racha | ✅ |
+| 5 | Tracker de entrenamientos | ✅ |
+| 6 | Resumen semanal y datos demo | ✅ |
+| 7 | QA, capturas, APK de preview | ⏳ |
+
+## Funcionalidades
+
+- **Perfil y calculadora:** TMB con Mifflin-St Jeor, TDEE por nivel de actividad y reparto de macros según objetivo (definición −20 %, mantenimiento, volumen +10 %). Vista previa en vivo mientras se escribe, validación con mensajes claros y coma decimal.
+- **Salvaguardas:** suelo calórico orientativo, peso de referencia para la proteína con IMC ≥ 30 y avisos para menores de edad.
+- **Suplementación orientativa:** proteína diaria, creatina monohidrato, cafeína (con tope de 400 mg/día) e hidratación, con dosis, momento, nivel de evidencia y precauciones. Pantalla propia con aviso médico siempre visible, registro de la creatina de hoy (con su racha) y progreso del agua.
+- **Hábitos diarios:** agua, pasos, sueño, creatina y entreno. Los de cantidad tienen barra de progreso, botones ± y valor escrito a mano (coma decimal, con límites razonables). El objetivo de agua se personaliza con el peso (35 ml/kg). Se pueden editar los últimos 7 días, y los cambios se ven al instante (actualización optimista con *rollback*).
+- **Racha:** un día cuenta si cumples al menos el 80 % de los hábitos (4 de 5). El día de hoy sin terminar no rompe la racha. Se muestran la racha actual, la mejor, una tira de 7 días y la racha individual de cada hábito. La pestaña «Hoy» resume hábitos y racha.
+- **Buscador de alimentos:** Open Food Facts (o USDA) con búsqueda con *debounce*, scroll infinito, código de barras escrito a mano, valores por 100 g y por ración, favoritos y búsquedas recientes.
+- **Modo offline:** las búsquedas se guardan 24 h en SQLite; sin conexión se reutiliza la caché (aunque haya caducado) o se busca en los alimentos ya vistos, con un aviso visible.
+- **Diario de comidas:** desayuno, comida, merienda y cena con totales del día frente a tus objetivos (kcal, proteína, carbohidratos y grasa), navegación por días y aviso al pasarte del objetivo. Cada entrada se puede editar (cantidad o comida) o eliminar con confirmación.
+- **Añadir alimentos:** cantidades rápidas (ración de la fuente, 50–200 g) o gramos a mano con coma decimal y validación (1–2000 g), con vista previa de nutrientes. Los «usados recientemente» aparecen al abrir el buscador.
+- **Escáner de código de barras:** `expo-camera` (EAN-13, EAN-8, UPC-A y UPC-E), permiso explicado antes de pedirlo, linterna y opción de escribir el código si no hay cámara o el producto no está en la base.
+- **Tracker de entrenamientos:** catálogo de 28 ejercicios por grupo muscular (búsqueda sin tildes y filtro), ejercicios propios con validación de duplicados, y series de peso × repeticiones (o minutos en cardio) con coma decimal y validación. El peso se precarga con lo que hiciste la última vez («hoy: 3 × 8 · 60 kg»).
+- **Récords y métricas:** 1RM estimado (Epley) para detectar récords personales frente al historial, volumen total, duración, entrenos y series de la semana. «Repetir último» copia el entreno anterior como punto de partida. Al terminar, se marca solo el hábito «Entreno completado»; si borras el único entreno completado del día, se desmarca.
+- **Resumen semanal:** navegación por semanas (de lunes a domingo), KPIs de media de kcal y proteína frente al objetivo, entrenos con volumen y días con hábitos cumplidos. Incluye un gráfico de barras de kcal por día con línea de objetivo (al tocar una barra se ve el detalle de ese día), una tabla día a día como vista accesible y hasta 4 conclusiones accionables (por ejemplo, el volumen frente a la semana anterior). Las medias solo cuentan días cerrados con registros: un día sin apuntar no es un día de 0 kcal, y hoy aparece «en curso» sin penalizar. Acceso desde la pestaña «Hoy».
+- **Datos de ejemplo:** desde Perfil se cargan 13 días deterministas (semilla fija) de comidas escaladas a tu objetivo, 4 entrenos por semana con sobrecarga progresiva y hábitos realistas. Nunca pisan tus datos: se saltan los días que ya tienen registros, y se quitan con un botón (los ids `demo-*` y `is_demo` permiten borrar solo lo generado).
+
+## Stack
+
+| Pieza | Elección |
+|---|---|
+| Framework | Expo SDK 58 · React Native 0.88 · TypeScript (strict) |
+| Navegación | Expo Router (rutas por archivos en `src/app`, `typedRoutes`) |
+| Persistencia | `expo-sqlite` con migraciones versionadas (`PRAGMA user_version`) |
+| Estado | Zustand (estado local) · TanStack Query (datos remotos) |
+| Validación | Zod |
+| Escáner | `expo-camera` |
+| Tests | Jest (`jest-expo`) |
+
+## Arquitectura
+
+```
+src/
+├─ app/            Rutas (pantallas finas que solo montan features)
+├─ features/       UI, hooks y estado por funcionalidad (profile, foods, diary…)
+├─ domain/         TypeScript puro: fórmulas y reglas de negocio, 100 % testeable
+├─ data/
+│  ├─ db/          Cliente SQLite y migraciones
+│  ├─ repositories/ Acceso a datos (SQLite / APIs) detrás de interfaces
+│  └─ api/         Clientes HTTP de Open Food Facts y USDA + mappers con tests
+├─ ui/             Tema y componentes reutilizables
+└─ lib/            Utilidades y variables de entorno
+```
+
+**Regla de dependencias:** `app → features → (domain | data)`, `data → domain` y `domain → nada`. Las pantallas nunca llaman a `fetch` ni a SQL directamente.
+
+### Modelo de datos (SQLite, migraciones v1–v4)
+
+| Tabla | Propósito |
+|---|---|
+| `profile` | Perfil del usuario (una sola fila) |
+| `foods` | Alimentos cacheados de OFF / USDA / propios, valores por 100 g, favoritos y recientes |
+| `search_cache` | Búsqueda (fuente + texto + página) → ids de alimentos y si hay más páginas (TTL 24 h, modo offline). La v2 añade `source`, `query`, `page` y `has_more` |
+| `meal_entries` | Diario por día local (`YYYY-MM-DD`) y comida; guarda una copia de los macros de esa cantidad para que el histórico no cambie si el alimento se actualiza |
+| `exercises`, `workout_sessions`, `workout_sets` | Entrenamientos: catálogo base + ejercicios propios (v3), sesiones con inicio/fin y series |
+| `habits`, `habit_logs` | Hábitos genéricos (booleanos o de cantidad) y su registro diario. La v4 añade `is_demo` (si editas un día demo, el registro pasa a ser tuyo) y un índice `(date, kcal)` en `meal_entries` para los totales por rango |
+
+Los objetivos de calorías y macros no se guardan: se calculan desde el perfil con funciones puras.
+
+## APIs
+
+| API | Uso | Clave |
+|---|---|---|
+| [Open Food Facts](https://openfoodfacts.github.io/openfoodfacts-server/api/) | Búsqueda por texto con [search-a-licious](https://search.openfoodfacts.org/docs) (`search.openfoodfacts.org/search`) y por código de barras (`/api/v2/product/{code}`) | No (exige User-Agent propio) |
+| [USDA FoodData Central](https://fdc.nal.usda.gov/api-guide) | Fuente alternativa (`/fdc/v1/foods/search`) | Sí (`DEMO_KEY` para pruebas) |
+
+La fuente se elige con `EXPO_PUBLIC_FOOD_SOURCE` (`off` o `usda`). Ambas implementan la misma interfaz `FoodDataSource`; el repositorio añade la caché y el modo offline sin saber de qué API vienen los datos.
+
+Notas:
+- El antiguo `/cgi/search.pl` de OFF responde 503 sin sesión, por eso la búsqueda usa search-a-licious.
+- `DEMO_KEY` de USDA tiene un límite bajo de peticiones por hora; para uso real pide una clave gratuita en [api.data.gov](https://api.data.gov/signup/). Un 429 se muestra como «Demasiadas búsquedas seguidas» y no se reintenta.
+- La energía se toma en kcal y, si solo viene en kJ, se convierte (÷ 4,184). Se descartan productos sin nombre, sin energía o con más de 900 kcal/100 g.
+
+## Cómo ejecutarlo
+
+Requisitos: Node 20+ y, para Android, Android Studio con un emulador. En iOS sin Mac, usa Expo Go en un iPhone o un build de EAS.
+
+```bash
+npm install
+cp .env.example .env      # opcional: ver «Variables de entorno»
+npm run android           # emulador Android
+npm start                 # QR para Expo Go (Android / iOS)
+```
+
+### Variables de entorno
+
+La configuración local va en un archivo `.env` en la raíz, que **no se sube al repositorio** (está en `.gitignore`). Parte de la plantilla:
+
+```bash
+cp .env.example .env          # PowerShell: Copy-Item .env.example .env
+```
+
+| Variable | Valores | Por defecto |
+|---|---|---|
+| `EXPO_PUBLIC_FOOD_SOURCE` | `off` (Open Food Facts, sin clave) o `usda` | `off` |
+| `EXPO_PUBLIC_USDA_API_KEY` | Tu clave gratuita de [api.data.gov](https://api.data.gov/signup/) | `DEMO_KEY` (límite bajo) |
+
+Reinicia Metro con `npx expo start --clear` después de cambiarlas. Las variables `EXPO_PUBLIC_*` se incluyen en el bundle de la app: no pongas ahí nada que deba ser secreto. Para los builds de EAS, se definen en el bloque `env` del perfil en `eas.json` o como variables del proyecto en EAS.
+
+> `expo-camera` y `expo-sqlite` funcionan en Expo Go. Si añades una librería nativa que no esté en Expo Go, necesitarás un development build (`npx expo run:android` o `eas build --profile development`).
+
+### APK de preview (Android)
+
+**En la nube con EAS** (necesita una cuenta gratuita de Expo):
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build -p android --profile preview   # genera un .apk instalable
+```
+
+El perfil `preview` de [`eas.json`](eas.json) genera un APK de distribución interna (Open Food Facts como fuente). `production` genera un AAB para Google Play.
+
+**En local** (Android Studio con JDK 17+; la primera vez Gradle descarga el NDK):
+
+```bash
+npx expo prebuild --platform android      # genera android/ (no se versiona: CNG)
+cd android
+./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64
+# → android/app/build/outputs/apk/release/app-release.apk
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+> **Windows:** si el proyecto está en una ruta larga, CMake falla con `CXX1428 … prefab_command.bat` (límite de 260 caracteres). Compila desde una unidad virtual corta: `subst N: "C:\ruta\larga\nutrifit"` y después `cd N:\android`. Al terminar, `subst N: /d`.
+
+> El APK local va firmado con la clave de depuración: sirve para probar y enseñar la app, no para publicarla en Google Play.
+
+### Calidad
+
+```bash
+npm test             # tests unitarios (dominio, validación, migraciones, mappers y repositorio)
+npm run typecheck    # TypeScript
+npm run lint         # ESLint (config de Expo)
+```
+
+## Capturas
+
+*Pendiente (día 7):* onboarding y calculadora, diario con progreso de macros, buscador y escáner, hábitos con racha, entrenos y resumen semanal. Se guardarán en `docs/screenshots/`.
+
+## Aviso
+
+Las fórmulas y pautas de suplementación son estimaciones generales para adultos sanos y se muestran con fines educativos. Consulta con un profesional sanitario antes de cambiar tu dieta o tomar suplementos.

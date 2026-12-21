@@ -1,0 +1,176 @@
+import { getDb } from '@/data/db/client';
+import type { FoodSource, StoredFood } from '@/domain/foods/types';
+
+import type { FoodStore } from './foodRepository.core';
+
+interface FoodRow {
+  id: string;
+  source: FoodSource;
+  source_id: string;
+  barcode: string | null;
+  name: string;
+  brand: string | null;
+  image_url: string | null;
+  kcal_100g: number;
+  protein_100g: number;
+  carbs_100g: number;
+  fat_100g: number;
+  fiber_100g: number | null;
+  serving_g: number | null;
+  is_favorite: number;
+}
+
+const FOOD_COLUMNS =
+  'id, source, source_id, barcode, name, brand, image_url, kcal_100g, protein_100g, carbs_100g, fat_100g, fiber_100g, serving_g, is_favorite';
+
+function toFood(r: FoodRow): StoredFood {
+  return {
+    id: r.id,
+    source: r.source,
+    sourceId: r.source_id,
+    barcode: r.barcode ?? undefined,
+    name: r.name,
+    brand: r.brand ?? undefined,
+    imageUrl: r.image_url ?? undefined,
+    per100g: {
+      kcal: r.kcal_100g,
+      proteinG: r.protein_100g,
+      carbsG: r.carbs_100g,
+      fatG: r.fat_100g,
+      ...(r.fiber_100g !== null ? { fiberG: r.fiber_100g } : {}),
+    },
+    servingG: r.serving_g ?? undefined,
+    isFavorite: r.is_favorite === 1,
+  };
+}
+
+/** Escapa los comodines de LIKE en texto del usuario. */
+const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+export const sqliteFoodStore: FoodStore = {
+  async upsertFoods(foods, fetchedAt) {
+    if (foods.length === 0) return;
+    const db = await getDb();
+    await db.withTransactionAsync(async () => {
+      for (const f of foods) {
+        // Se actualizan los datos de la API pero se conservan favorito y último uso.
+        await db.runAsync(
+          `INSERT INTO foods (id, source, source_id, barcode, name, brand, image_url, kcal_100g, protein_100g,
+                              carbs_100g, fat_100g, fiber_100g, serving_g, fetched_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             barcode = excluded.barcode, name = excluded.name, brand = excluded.brand,
+             image_url = excluded.image_url, kcal_100g = excluded.kcal_100g,
+             protein_100g = excluded.protein_100g, carbs_100g = excluded.carbs_100g,
+             fat_100g = excluded.fat_100g, fiber_100g = excluded.fiber_100g,
+             serving_g = excluded.serving_g, fetched_at = excluded.fetched_at`,
+          [
+            f.id,
+            f.source,
+            f.sourceId,
+            f.barcode ?? null,
+            f.name,
+            f.brand ?? null,
+            f.imageUrl ?? null,
+            f.per100g.kcal,
+            f.per100g.proteinG,
+            f.per100g.carbsG,
+            f.per100g.fatG,
+            f.per100g.fiberG ?? null,
+            f.servingG ?? null,
+            fetchedAt,
+          ],
+        );
+      }
+    });
+  },
+
+  async getFoodsByIds(ids) {
+    if (ids.length === 0) return [];
+    const db = await getDb();
+    const rows = await db.getAllAsync<FoodRow>(
+      `SELECT ${FOOD_COLUMNS} FROM foods WHERE id IN (${ids.map(() => '?').join(', ')})`,
+      ids,
+    );
+    const byId = new Map(rows.map((r) => [r.id, toFood(r)]));
+    return ids.map((id) => byId.get(id)).filter((f): f is StoredFood => !!f); // respeta el orden de la API
+  },
+
+  async getSearch(key) {
+    const db = await getDb();
+    const row = await db.getFirstAsync<{ food_ids: string; has_more: number; fetched_at: string }>(
+      'SELECT food_ids, has_more, fetched_at FROM search_cache WHERE cache_key = ?',
+      [key],
+    );
+    if (!row) return null;
+    return { foodIds: JSON.parse(row.food_ids) as string[], hasMore: row.has_more === 1, fetchedAt: row.fetched_at };
+  },
+
+  async saveSearch({ key, source, query, page, foodIds, hasMore, fetchedAt }) {
+    const db = await getDb();
+    await db.runAsync(
+      `INSERT OR REPLACE INTO search_cache (cache_key, source, query, page, food_ids, has_more, fetched_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [key, source, query, page, JSON.stringify(foodIds), hasMore ? 1 : 0, fetchedAt],
+    );
+  },
+
+  async searchLocal(query, limit) {
+    const db = await getDb();
+    const pattern = likePattern(query);
+    const rows = await db.getAllAsync<FoodRow>(
+      `SELECT ${FOOD_COLUMNS} FROM foods
+       WHERE name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\'
+       ORDER BY is_favorite DESC, last_used_at DESC, name
+       LIMIT ?`,
+      [pattern, pattern, limit],
+    );
+    return rows.map(toFood);
+  },
+
+  async getByBarcode(barcode) {
+    const db = await getDb();
+    const row = await db.getFirstAsync<FoodRow>(`SELECT ${FOOD_COLUMNS} FROM foods WHERE barcode = ? LIMIT 1`, [
+      barcode,
+    ]);
+    return row ? toFood(row) : null;
+  },
+
+  async setFavorite(id, favorite) {
+    const db = await getDb();
+    await db.runAsync('UPDATE foods SET is_favorite = ? WHERE id = ?', [favorite ? 1 : 0, id]);
+  },
+
+  async listFavorites() {
+    const db = await getDb();
+    const rows = await db.getAllAsync<FoodRow>(
+      `SELECT ${FOOD_COLUMNS} FROM foods WHERE is_favorite = 1 ORDER BY name LIMIT 50`,
+    );
+    return rows.map(toFood);
+  },
+
+  async markUsed(id, at) {
+    const db = await getDb();
+    await db.runAsync('UPDATE foods SET last_used_at = ? WHERE id = ?', [at, id]);
+  },
+
+  async listRecentFoods(limit) {
+    const db = await getDb();
+    const rows = await db.getAllAsync<FoodRow>(
+      `SELECT ${FOOD_COLUMNS} FROM foods WHERE last_used_at IS NOT NULL ORDER BY last_used_at DESC LIMIT ?`,
+      [limit],
+    );
+    return rows.map(toFood);
+  },
+
+  async listRecentQueries(source, limit) {
+    const db = await getDb();
+    const rows = await db.getAllAsync<{ query: string }>(
+      `SELECT query FROM search_cache
+       WHERE source = ? AND page = 1 AND query IS NOT NULL
+       GROUP BY query ORDER BY MAX(fetched_at) DESC LIMIT ?`,
+      [source, limit],
+    );
+    return rows.map((r) => r.query);
+  },
+};

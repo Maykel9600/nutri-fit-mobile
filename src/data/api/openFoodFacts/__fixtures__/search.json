@@ -1,0 +1,125 @@
+{
+  "count": 402,
+  "page": 1,
+  "page_size": 5,
+  "page_count": 81,
+  "hits": [
+    {
+      "code": "18429350",
+      "brands": [
+        "xx:danone"
+      ],
+      "serving_quantity": 150,
+      "nutriments": {
+        "energy-kcal_100g": 98,
+        "energy-kj_100g": 410,
+        "fat_100g": 6,
+        "saturated-fat_100g": 4,
+        "carbohydrates_100g": 6.5,
+        "sugars_100g": 5.7,
+        "proteins_100g": 4.6
+      },
+      "product_name": "Yogur Oikos Griego Natural No Endulzado",
+      "product_name_es": "Yogur Oikos Griego Natural No Endulzado",
+      "generic_name": "Yogur Griego",
+      "image_front_small_url": "https://images.openfoodfacts.org/images/products/18429350/front_es.3.200.jpg",
+      "_score": 13.726038
+    },
+    {
+      "code": "8424818528143",
+      "brands": [
+        "xx:Froiz"
+      ],
+      "serving_quantity": 125,
+      "nutriments": {
+        "energy-kcal_100g": 134,
+        "energy-kj_100g": 560,
+        "fat_100g": 7.7,
+        "saturated-fat_100g": 5,
+        "carbohydrates_100g": 13.4,
+        "sugars_100g": 13,
+        "proteins_100g": 2.9,
+        "fiber_100g": 0.1,
+        "salt_100g": 0.09,
+        "sodium_100g": 0.036,
+        "alcohol_100g": 0
+      },
+      "product_name": "Yogur estilo Griego",
+      "product_name_es": "Yogur estilo Griego",
+      "generic_name": "Yogur estilo Griego",
+      "image_front_small_url": "https://images.openfoodfacts.org/images/products/842/481/852/8143/front_es.3.200.jpg",
+      "_score": 12.662401
+    },
+    {
+      "code": "7703616007151",
+      "brands": [
+        "xx:cuisine-co"
+      ],
+      "serving_quantity": 150,
+      "nutriments": {
+        "energy-kcal_100g": 52,
+        "energy-kj_100g": 220.866666666667,
+        "fat_100g": 0.333333333333333,
+        "saturated-fat_100g": 0.133333333333333,
+        "carbohydrates_100g": 4.93333333333333,
+        "sugars_100g": 1.73333333333333,
+        "proteins_100g": 7.33333333333333,
+        "fiber_100g": 0,
+        "salt_100g": 0.0983333333333333,
+        "sodium_100g": 0.0393333333333333
+      },
+      "product_name": "Cuisine & Co Griego Natural",
+      "product_name_es": "Cuisine & Co Griego Natural",
+      "generic_name": "Yogur griego descremado",
+      "image_front_small_url": "https://images.openfoodfacts.org/images/products/770/361/600/7151/front_es.14.200.jpg",
+      "_score": 12.324593
+    },
+    {
+      "code": "8480000205599",
+      "brands": [
+        "xx:MERCADONA"
+      ],
+      "serving_quantity": 125,
+      "nutriments": {
+        "energy-kcal_100g": 103.2,
+        "energy-kj_100g": 540,
+        "fat_100g": 10.8,
+        "saturated-fat_100g": 6.7,
+        "carbohydrates_100g": 3.9,
+        "sugars_100g": 3.9,
+        "proteins_100g": 3.9,
+        "fiber_100g": 0,
+        "salt_100g": 0.12,
+        "sodium_100g": 0.048,
+        "alcohol_100g": 0
+      },
+      "product_name": "Yogur natural al estilo griego",
+      "product_name_es": "Yogur natural al estilo griego",
+      "generic_name": "Yogur",
+      "image_front_small_url": "https://images.openfoodfacts.org/images/products/848/000/020/5599/front_es.25.200.jpg",
+      "_score": 11.931086
+    },
+    {
+      "code": "5200106871527",
+      "brands": [
+        "xx:koukakis"
+      ],
+      "nutriments": {
+        "energy-kcal_100g": 133,
+        "energy-kj_100g": 550.2,
+        "fat_100g": 10,
+        "saturated-fat_100g": 7,
+        "carbohydrates_100g": 4,
+        "sugars_100g": 4,
+        "proteins_100g": 6.6,
+        "salt_100g": 0.13,
+        "sodium_100g": 0.052
+      },
+      "product_name": "Yogur griego",
+      "product_name_es": "Yogur griego",
+      "generic_name": "",
+      "image_front_small_url": "https://images.openfoodfacts.org/images/products/520/010/687/1527/front_es.3.200.jpg",
+      "_score": 11.897764
+    }
+  ]
+}

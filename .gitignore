@@ -39,3 +39,17 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# claves locales (usa .env.example como plantilla)
+.env
+.env.*
+!.env.example
+
+# builds locales
+*.apk
+*.aab
+*.keystore
+!debug.keystore
+
+# configuración local de herramientas
+.claude/settings.local.json
