@@ -1,3 +1,5 @@
+import { msg, type Msg } from '@/domain/message';
+
 import type { ActivityLevel, Goal, MacroTargets, NutritionPlan, Sex, UserProfile } from './types';
 
 export const ACTIVITY_FACTORS: Record<ActivityLevel, number> = {
@@ -81,32 +83,28 @@ export function macroSplit(t: MacroTargets): NutritionPlan['split'] {
 }
 
 export function buildNutritionPlan(profile: UserProfile): NutritionPlan {
-  const warnings: string[] = [];
+  const warnings: Msg[] = [];
 
   const bmr = calculateBmr(profile);
   const tdee = calculateTdee(bmr, profile.activityLevel);
   const { kcal, clamped } = calculateTargetKcal(tdee, profile.goal, profile.sex);
   if (clamped) {
-    warnings.push(
-      'Hemos limitado el déficit a un mínimo orientativo. Para dietas más restrictivas, consulta a un profesional.',
-    );
+    warnings.push(msg('plan.warn.floor'));
   }
 
   const bmi = calculateBmi(profile.weightKg, profile.heightCm);
   let referenceWeightKg = profile.weightKg;
   if (bmi >= 30) {
     referenceWeightKg = 25 * (profile.heightCm / 100) ** 2;
-    warnings.push('Con IMC ≥ 30, la proteína y la grasa se calculan sobre un peso de referencia (IMC 25).');
+    warnings.push(msg('plan.warn.bmi'));
   }
 
   const { targets, carbsClamped } = calculateMacros(kcal, referenceWeightKg, profile.goal);
   if (carbsClamped) {
-    warnings.push(
-      'Las calorías objetivo apenas cubren proteína y grasa mínimas. Revisa los datos o consulta a un profesional.',
-    );
+    warnings.push(msg('plan.warn.carbs'));
   }
   if (profile.age < 18) {
-    warnings.push('Estas fórmulas están validadas en adultos. En menores, consulta con un profesional sanitario.');
+    warnings.push(msg('plan.warn.minor'));
   }
 
   return {

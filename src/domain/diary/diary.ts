@@ -1,13 +1,13 @@
-import { nutrientsForGrams, type PortionNutrients } from '@/domain/foods/portion';
-import type { Food } from '@/domain/foods/types';
+import { baseUnitOf, isBaseUnit, nutrientsForGrams, type PortionNutrients, toBaseAmount } from '@/domain/foods/portion';
+import type { AmountUnit, Food } from '@/domain/foods/types';
+import { msg, type Msg } from '@/domain/message';
+import { type DecimalSeparator, parseDecimal, round1 } from '@/domain/numbers';
 import type { MacroTargets } from '@/domain/nutrition/types';
 
 import { MEALS, type MealEntry, type MealType } from './types';
 
 export const MIN_GRAMS = 1;
 export const MAX_GRAMS = 2000;
-
-const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export const EMPTY_TOTALS: PortionNutrients = { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 };
 
@@ -32,7 +32,7 @@ export interface MealGroup {
 
 /** Agrupa por comida en el orden del día; incluye comidas vacías para poder añadir. */
 export function groupByMeal(entries: readonly MealEntry[]): MealGroup[] {
-  return MEALS.map(({ value }) => {
+  return MEALS.map((value) => {
     const list = entries
       .filter((e) => e.meal === value)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -78,37 +78,54 @@ export function suggestMeal(hour: number): MealType {
   return 'dinner';
 }
 
-export type GramsResult = { ok: true; grams: number } | { ok: false; error: string };
+export type AmountResult = { ok: true; amount: number; grams: number } | { ok: false; error: Msg };
 
-/** Valida la cantidad escrita por el usuario (acepta coma decimal). */
-export function parseGrams(text: string): GramsResult {
-  const clean = text.trim().replace(',', '.');
-  if (!clean) return { ok: false, error: 'Indica la cantidad.' };
-  if (!/^\d+(\.\d+)?$/.test(clean)) return { ok: false, error: 'Usa solo números, por ejemplo 125 o 12,5.' };
-  const grams = Number(clean);
-  if (grams < MIN_GRAMS) return { ok: false, error: `Mínimo ${MIN_GRAMS} g.` };
-  if (grams > MAX_GRAMS) return { ok: false, error: `Máximo ${MAX_GRAMS} g por entrada.` };
-  return { ok: true, grams: round1(grams) };
+/** Valida la cantidad escrita por el usuario y la pasa a la unidad base (g o ml). */
+export function parseAmount(
+  text: string,
+  food: Pick<Food, 'servingG' | 'baseUnit' | 'servingUnit'>,
+  unit: AmountUnit,
+  decimal: DecimalSeparator = ',',
+): AmountResult {
+  if (!text.trim()) return { ok: false, error: msg('error.amountRequired') };
+  const n = parseDecimal(text, decimal);
+  if (n === null) return { ok: false, error: msg('error.amountNumber') };
+  const amount = isBaseUnit(unit) ? round1(n) : Math.round(n * 100) / 100;
+  const grams = toBaseAmount(food, amount, unit);
+  const base = baseUnitOf(food);
+  if (grams < MIN_GRAMS) return { ok: false, error: msg('error.amountMin', { min: MIN_GRAMS, unit: base }) };
+  if (grams > MAX_GRAMS) return { ok: false, error: msg('error.amountMax', { max: MAX_GRAMS, unit: base }) };
+  return { ok: true, amount, grams };
 }
 
-/** Cantidades rápidas: la ración de la fuente (si existe) y valores redondos. */
-export function quickPortions(servingG?: number): { label: string; grams: number }[] {
-  const base = [50, 100, 150, 200].map((g) => ({ label: `${g} g`, grams: g }));
-  if (!servingG || servingG < MIN_GRAMS || servingG > MAX_GRAMS) return base;
-  const serving = { label: `1 ración · ${round1(servingG).toLocaleString('es-ES')} g`, grams: round1(servingG) };
-  return [serving, ...base.filter((p) => p.grams !== serving.grams)];
+export interface QuickPortion {
+  amount: number;
+  unit: AmountUnit;
+  grams: number;
+}
+
+/** Cantidades rápidas: la porción del alimento (si existe) y valores redondos en g o ml. */
+export function quickPortions(food: Pick<Food, 'servingG' | 'baseUnit' | 'servingUnit'>): QuickPortion[] {
+  const base = baseUnitOf(food);
+  const round = [50, 100, 150, 200].map((g) => ({ amount: g, unit: base, grams: g }));
+  const size = food.servingG;
+  if (!size || size < MIN_GRAMS || size > MAX_GRAMS) return round;
+  const serving = { amount: 1, unit: food.servingUnit ?? 'serving', grams: round1(size) };
+  return [serving, ...round.filter((p) => p.grams !== serving.grams)];
 }
 
 interface BuildEntryInput {
   id: string;
-  food: Pick<Food, 'id' | 'name' | 'brand' | 'per100g'>;
+  food: Pick<Food, 'id' | 'name' | 'brand' | 'per100g' | 'baseUnit'>;
   grams: number;
+  amount?: number;
+  unit?: AmountUnit;
   meal: MealType;
   date: string;
   createdAt: string;
 }
 
-export function buildMealEntry({ id, food, grams, meal, date, createdAt }: BuildEntryInput): MealEntry {
+export function buildMealEntry({ id, food, grams, amount, unit, meal, date, createdAt }: BuildEntryInput): MealEntry {
   return {
     id,
     date,
@@ -116,7 +133,34 @@ export function buildMealEntry({ id, food, grams, meal, date, createdAt }: Build
     foodId: food.id,
     foodName: food.brand ? `${food.name} (${food.brand})` : food.name,
     grams,
+    baseUnit: food.baseUnit ?? 'g',
+    ...(amount !== undefined && unit ? { amount, unit } : {}),
     ...nutrientsForGrams(food.per100g, grams),
     createdAt,
   };
+}
+
+/**
+ * Edita una entrada. Si la cantidad no cambia se conservan sus nutrientes originales:
+ * moverla de comida no debe recalcularla con un alimento que se corrigió después.
+ */
+export function editMealEntry(entry: MealEntry, next: MealEntry): MealEntry {
+  if (next.grams !== entry.grams) return next;
+  const { kcal, proteinG, carbsG, fatG, foodName } = entry;
+  return { ...next, kcal, proteinG, carbsG, fatG, foodName };
+}
+
+/** Copia entradas a otro día como registros nuevos, conservando sus valores y su orden. */
+export function duplicateEntries(
+  entries: readonly MealEntry[],
+  target: { date: string; now: Date; newId: () => string },
+): MealEntry[] {
+  return [...entries]
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map((e, i) => ({
+      ...e,
+      id: target.newId(),
+      date: target.date,
+      createdAt: new Date(target.now.getTime() + i).toISOString(),
+    }));
 }

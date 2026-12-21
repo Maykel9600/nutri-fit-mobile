@@ -63,11 +63,11 @@ describe('buildNutritionPlan', () => {
     const plan = buildNutritionPlan({ ...base, weightKg: 130 });
     // Peso de referencia = 25 × 1,8² = 81 kg → 1,8 g/kg ≈ 146 g (no 234 g)
     expect(plan.targets.proteinG).toBe(146);
-    expect(plan.warnings.some((w) => w.includes('IMC'))).toBe(true);
+    expect(plan.warnings.some((w) => w.key === 'plan.warn.bmi')).toBe(true);
   });
 
   it('avisa en menores de edad', () => {
-    expect(buildNutritionPlan({ ...base, age: 16 }).warnings.some((w) => w.includes('adultos'))).toBe(true);
+    expect(buildNutritionPlan({ ...base, age: 16 }).warnings.some((w) => w.key === 'plan.warn.minor')).toBe(true);
   });
 });
 

@@ -167,11 +167,83 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE habit_logs ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0;
   CREATE INDEX idx_meal_entries_date_kcal ON meal_entries(date, kcal);
   `,
+
+  /* v5 (app 1.1.0): porciones con unidad, alimentos propios archivables, recetas y copia de la receta en el diario.
+     meal_entries se reconstruye (SQLite no permite quitar NOT NULL): ninguna tabla la referencia. */ `
+  ALTER TABLE foods ADD COLUMN base_unit TEXT NOT NULL DEFAULT 'g' CHECK (base_unit IN ('g','ml'));
+  ALTER TABLE foods ADD COLUMN serving_unit TEXT NOT NULL DEFAULT 'serving'
+    CHECK (serving_unit IN ('serving','unit','scoop'));
+  ALTER TABLE foods ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;
+  CREATE INDEX idx_foods_source ON foods(source, archived);
+
+  CREATE TABLE recipes (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    servings REAL NOT NULL CHECK (servings > 0),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    last_used_at TEXT
+  );
+
+  CREATE TABLE recipe_ingredients (
+    id TEXT PRIMARY KEY,
+    recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    food_id TEXT NOT NULL REFERENCES foods(id),
+    position INTEGER NOT NULL,
+    grams REAL NOT NULL CHECK (grams > 0),
+    amount REAL NOT NULL CHECK (amount > 0),
+    unit TEXT NOT NULL CHECK (unit IN ('g','ml','serving','unit','scoop'))
+  );
+  CREATE INDEX idx_recipe_ingredients_recipe ON recipe_ingredients(recipe_id, position);
+  CREATE INDEX idx_recipe_ingredients_food ON recipe_ingredients(food_id);
+
+  CREATE TABLE meal_entries_v5 (
+    id TEXT PRIMARY KEY,
+    date TEXT NOT NULL,
+    meal TEXT NOT NULL CHECK (meal IN ('breakfast','lunch','dinner','snack')),
+    food_id TEXT REFERENCES foods(id),
+    food_name TEXT NOT NULL,
+    grams REAL NOT NULL CHECK (grams > 0),
+    base_unit TEXT NOT NULL DEFAULT 'g' CHECK (base_unit IN ('g','ml')),
+    amount REAL,
+    unit TEXT CHECK (unit IN ('g','ml','serving','unit','scoop')),
+    kcal REAL NOT NULL,
+    protein_g REAL NOT NULL,
+    carbs_g REAL NOT NULL,
+    fat_g REAL NOT NULL,
+    recipe_id TEXT REFERENCES recipes(id) ON DELETE SET NULL,
+    snapshot TEXT,
+    created_at TEXT NOT NULL,
+    CHECK (food_id IS NOT NULL OR snapshot IS NOT NULL)
+  );
+  INSERT INTO meal_entries_v5
+      (id, date, meal, food_id, food_name, grams, kcal, protein_g, carbs_g, fat_g, created_at)
+    SELECT id, date, meal, food_id, food_name, grams, kcal, protein_g, carbs_g, fat_g, created_at
+    FROM meal_entries;
+  DROP TABLE meal_entries;
+  ALTER TABLE meal_entries_v5 RENAME TO meal_entries;
+  CREATE INDEX idx_meal_entries_date ON meal_entries(date);
+  CREATE INDEX idx_meal_entries_date_kcal ON meal_entries(date, kcal);
+  CREATE INDEX idx_meal_entries_food ON meal_entries(food_id);
+
+  INSERT OR IGNORE INTO foods
+      (id, source, source_id, name, kcal_100g, protein_100g, carbs_100g, fat_100g, serving_g, base_unit, serving_unit, fetched_at)
+    VALUES ('custom:builtin-water', 'custom', 'builtin-water', 'Agua', 0, 0, 0, 0, 250, 'ml', 'serving', '2026-12-21T00:00:00.000Z');
+  `,
 ];
 
-export async function migrate(db: MigratableDb): Promise<number> {
+export const SCHEMA_VERSION = MIGRATIONS.length;
+
+interface MigrateOptions {
+  /** Se llama una sola vez, antes de tocar una base que ya tiene datos. */
+  beforeUpgrade?: (fromVersion: number) => Promise<void>;
+}
+
+export async function migrate(db: MigratableDb, { beforeUpgrade }: MigrateOptions = {}): Promise<number> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const current = row?.user_version ?? 0;
+
+  if (current > 0 && current < MIGRATIONS.length) await beforeUpgrade?.(current);
 
   for (let v = current; v < MIGRATIONS.length; v++) {
     await db.withTransactionAsync(async () => {

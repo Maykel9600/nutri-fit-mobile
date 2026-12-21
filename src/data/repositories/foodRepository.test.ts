@@ -49,6 +49,12 @@ function memoryStore(): FoodStore & { foods: Map<string, StoredFood>; searches: 
     async listFavorites() {
       return [...foods.values()].filter((f) => f.isFavorite);
     },
+    async listOwn() {
+      return [...foods.values()].filter((f) => f.source === 'custom' || f.isFavorite);
+    },
+    async archive(id) {
+      foods.delete(id);
+    },
     async listRecentQueries() {
       return [...searches.values()].map((s) => s.query);
     },
@@ -214,5 +220,31 @@ describe('foodRepository: recientes', () => {
     expect((await repo.listRecentFoods()).map((f) => f.id)).toEqual(['off:1', 'off:2']);
     expect((await repo.getById('off:2'))?.name).toBe('Yogur natural');
     expect(await repo.getById('off:999')).toBeNull();
+  });
+});
+
+describe('alimentos propios en la búsqueda', () => {
+  const own: Food = { ...food('x', 'Yogur casero'), id: 'custom:u-1', source: 'custom', sourceId: 'u-1' };
+
+  it('aparecen primero, sin duplicar, y solo en la primera página', async () => {
+    const store = memoryStore();
+    await store.upsertFoods([own, food('2', 'Yogur natural')], '2026-12-21T00:00:00Z');
+    await store.setFavorite('off:2', true);
+    const repo = createFoodRepository({ remote: fakeRemote().remote, store });
+    const first = await repo.search('yogur', 1);
+    expect(first.items.map((f) => f.id)).toEqual(['custom:u-1', 'off:2', 'off:1']);
+    const second = await repo.search('yogur', 2);
+    expect(second.items.map((f) => f.id)).not.toContain('custom:u-1');
+  });
+
+  it('siguen disponibles aunque el servicio falle', async () => {
+    const store = memoryStore();
+    const { remote, search } = fakeRemote();
+    search.mockRejectedValue(new NetworkError('http', 'límite', 429));
+    const repo = createFoodRepository({ remote, store });
+    await expect(repo.search('yogur', 1)).rejects.toThrow();
+    await repo.saveCustom(own);
+    expect(await repo.search('yogur', 1)).toMatchObject({ items: [{ id: 'custom:u-1' }], hasMore: false });
+    expect(await repo.listCustom()).toHaveLength(1);
   });
 });

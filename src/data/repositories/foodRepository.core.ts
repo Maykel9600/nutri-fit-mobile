@@ -1,5 +1,6 @@
 import { type FoodDataSource, PAGE_SIZE } from '@/data/api/FoodDataSource';
 import { isConnectivityError } from '@/data/api/http';
+import { isUserFood, matchOwnFoods } from '@/domain/foods/customFood';
 import { normalizeQuery } from '@/domain/foods/query';
 import type { Food, StoredFood } from '@/domain/foods/types';
 
@@ -32,6 +33,10 @@ export interface FoodStore {
   /** Marca un alimento como usado (para la lista de recientes). */
   markUsed(id: string, at: string): Promise<void>;
   listRecentFoods(limit: number): Promise<StoredFood[]>;
+  /** Alimentos creados por el usuario y favoritos, sin los archivados. */
+  listOwn(): Promise<StoredFood[]>;
+  /** Oculta un alimento propio sin borrarlo: el historial y las recetas lo siguen usando. */
+  archive(id: string): Promise<void>;
 }
 
 /** De dónde salen los datos: la UI lo usa para avisar del modo sin conexión. */
@@ -59,6 +64,11 @@ export interface FoodRepository {
   getById(id: string): Promise<StoredFood | null>;
   markUsed(id: string): Promise<void>;
   listRecentFoods(limit?: number): Promise<StoredFood[]>;
+  /** Alimentos creados por el usuario (sin los de ejemplo ni los que trae la app). */
+  listCustom(): Promise<StoredFood[]>;
+  /** Crea o actualiza un alimento propio. */
+  saveCustom(food: Food): Promise<StoredFood>;
+  archiveCustom(id: string): Promise<void>;
 }
 
 interface Deps {
@@ -72,16 +82,13 @@ interface Deps {
  * Estrategia de búsqueda:
  * 1. Caché fresca (< 24 h) → sin red.
  * 2. Si no, API remota → se guarda en SQLite.
- * 3. Sin conexión (o servidor caído) → caché caducada o búsqueda local en alimentos ya vistos.
+ * 3. En la primera página, los alimentos propios y favoritos que coinciden van siempre delante.
+ * 4. Sin conexión (o servidor caído) → caché caducada o búsqueda local en alimentos ya vistos.
  */
 export function createFoodRepository({ remote, store, now = () => new Date(), ttlMs = SEARCH_CACHE_TTL_MS }: Deps): FoodRepository {
   const isFresh = (c: CachedSearch) => now().getTime() - new Date(c.fetchedAt).getTime() < ttlMs;
 
-  return {
-    source: remote.source,
-
-    async search(rawQuery, page, signal) {
-      const query = normalizeQuery(rawQuery);
+  const searchRemoteOrCache = async (query: string, page: number, signal?: AbortSignal): Promise<SearchResult> => {
       const key = `${remote.source}|${query}|${page}`;
       const cached = await store.getSearch(key);
 
@@ -103,6 +110,25 @@ export function createFoodRepository({ remote, store, now = () => new Date(), tt
         if (page > 1) throw e;
         return { items: await store.searchLocal(query, PAGE_SIZE), hasMore: false, origin: 'offline' };
       }
+  };
+
+  return {
+    source: remote.source,
+
+    async search(rawQuery, page, signal) {
+      const query = normalizeQuery(rawQuery);
+      if (page > 1) return searchRemoteOrCache(query, page, signal);
+      const own = matchOwnFoods(await store.listOwn(), query);
+      let result: SearchResult;
+      try {
+        result = await searchRemoteOrCache(query, page, signal);
+      } catch (error) {
+        // El servicio falla, pero lo del usuario está en el dispositivo: se muestra igualmente.
+        if (own.length === 0 || signal?.aborted) throw error;
+        return { items: own, hasMore: false, origin: 'cache' };
+      }
+      const ownIds = new Set(own.map((f) => f.id));
+      return { ...result, items: [...own, ...result.items.filter((f) => !ownIds.has(f.id))] };
     },
 
     async getByBarcode(barcode, signal) {
@@ -127,5 +153,12 @@ export function createFoodRepository({ remote, store, now = () => new Date(), tt
     getById: async (id) => (await store.getFoodsByIds([id]))[0] ?? null,
     markUsed: (id) => store.markUsed(id, now().toISOString()),
     listRecentFoods: (limit = 10) => store.listRecentFoods(limit),
+    listCustom: async () => (await store.listOwn()).filter(isUserFood),
+    async saveCustom(food) {
+      await store.upsertFoods([food], now().toISOString());
+      const [stored] = await store.getFoodsByIds([food.id]);
+      return stored;
+    },
+    archiveCustom: (id) => store.archive(id),
   };
 }

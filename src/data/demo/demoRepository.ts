@@ -1,5 +1,6 @@
 import { getDb } from '@/data/db/client';
 import { addDays } from '@/domain/diary/dates';
+import type { Locale } from '@/i18n/i18n';
 
 import { DEMO_DAYS, generateDemoData } from './demoGenerator';
 
@@ -24,7 +25,7 @@ export const demoRepository = {
     return (row?.n ?? 0) > 0;
   },
 
-  async load(opts: { today: string; targetKcal?: number; waterTargetMl?: number }): Promise<DemoLoadResult> {
+  async load(opts: { today: string; locale: Locale; targetKcal?: number; waterTargetMl?: number }): Promise<DemoLoadResult> {
     const db = await getDb();
     const from = addDays(opts.today, -DEMO_DAYS);
     const to = addDays(opts.today, -1);
@@ -93,7 +94,7 @@ export const demoRepository = {
     return result;
   },
 
-  /** Borra solo lo generado; un alimento demo usado en una comida propia se conserva. */
+  /** Borra solo lo generado; un alimento demo usado en una comida o receta propia se conserva. */
   async clear(): Promise<void> {
     const db = await getDb();
     await db.withTransactionAsync(async () => {
@@ -103,7 +104,8 @@ export const demoRepository = {
       await db.runAsync('DELETE FROM habit_logs WHERE is_demo = 1');
       await db.runAsync(
         `DELETE FROM foods WHERE id LIKE 'custom:demo-%'
-           AND NOT EXISTS (SELECT 1 FROM meal_entries m WHERE m.food_id = foods.id)`,
+           AND NOT EXISTS (SELECT 1 FROM meal_entries m WHERE m.food_id = foods.id)
+           AND NOT EXISTS (SELECT 1 FROM recipe_ingredients r WHERE r.food_id = foods.id)`,
       );
     });
   },

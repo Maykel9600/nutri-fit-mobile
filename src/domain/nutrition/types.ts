@@ -1,3 +1,5 @@
+import type { Msg } from '@/domain/message';
+
 export type Sex = 'male' | 'female';
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
 export type Goal = 'cut' | 'maintain' | 'bulk';
@@ -24,5 +26,5 @@ export interface NutritionPlan {
   bmi: number;
   targets: MacroTargets;
   split: { proteinPct: number; carbsPct: number; fatPct: number };
-  warnings: string[];
+  warnings: Msg[];
 }

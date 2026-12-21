@@ -2,20 +2,14 @@
  * Reglas del tracker de entrenamientos. TypeScript puro: sin React ni SQLite.
  */
 
+import { msg, type Msg } from '@/domain/message';
+import { type DecimalSeparator, parseDecimal } from '@/domain/numbers';
+
 export type MuscleGroup = 'chest' | 'back' | 'legs' | 'shoulders' | 'arms' | 'core' | 'cardio';
 
-export const MUSCLE_GROUPS: readonly { value: MuscleGroup; label: string }[] = [
-  { value: 'chest', label: 'Pecho' },
-  { value: 'back', label: 'Espalda' },
-  { value: 'legs', label: 'Pierna' },
-  { value: 'shoulders', label: 'Hombro' },
-  { value: 'arms', label: 'Brazos' },
-  { value: 'core', label: 'Core' },
-  { value: 'cardio', label: 'Cardio' },
-];
+export const MUSCLE_GROUPS: readonly MuscleGroup[] = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core', 'cardio'];
 
-export const isMuscleGroup = (v: unknown): v is MuscleGroup => MUSCLE_GROUPS.some((g) => g.value === v);
-export const muscleLabel = (g: MuscleGroup) => MUSCLE_GROUPS.find((m) => m.value === g)?.label ?? g;
+export const isMuscleGroup = (v: unknown): v is MuscleGroup => MUSCLE_GROUPS.some((g) => g === v);
 
 export interface Exercise {
   id: string;
@@ -54,25 +48,23 @@ export interface SetWithExercise extends WorkoutSet {
 
 export const LIMITS = { reps: { min: 1, max: 100 }, weightKg: { min: 0, max: 500 } } as const;
 
-export type ParseResult = { ok: true; value: number } | { ok: false; error: string };
-
-const toNumber = (raw: string) => Number(raw.trim().replace(',', '.'));
+export type ParseResult = { ok: true; value: number } | { ok: false; error: Msg };
 
 /** Repeticiones enteras 1–100. */
 export function parseReps(raw: string): ParseResult {
-  if (!raw.trim()) return { ok: false, error: 'Indica las repeticiones' };
-  const n = toNumber(raw);
-  if (!Number.isInteger(n)) return { ok: false, error: 'Repeticiones: número entero' };
-  if (n < LIMITS.reps.min || n > LIMITS.reps.max) return { ok: false, error: 'Entre 1 y 100 repeticiones' };
+  if (!raw.trim()) return { ok: false, error: msg('workout.error.repsRequired') };
+  const n = parseDecimal(raw);
+  if (n === null || !Number.isInteger(n)) return { ok: false, error: msg('workout.error.repsInteger') };
+  if (n < LIMITS.reps.min || n > LIMITS.reps.max) return { ok: false, error: msg('workout.error.repsRange') };
   return { ok: true, value: n };
 }
 
 /** Peso 0–500 kg (0 = peso corporal), coma decimal, redondeado a 0,25 kg. */
-export function parseWeight(raw: string): ParseResult {
+export function parseWeight(raw: string, decimal: DecimalSeparator = ','): ParseResult {
   if (!raw.trim()) return { ok: true, value: 0 };
-  const n = toNumber(raw);
-  if (!Number.isFinite(n)) return { ok: false, error: 'Peso no válido' };
-  if (n < LIMITS.weightKg.min || n > LIMITS.weightKg.max) return { ok: false, error: 'Entre 0 y 500 kg' };
+  const n = parseDecimal(raw, decimal);
+  if (n === null) return { ok: false, error: msg('workout.error.weight') };
+  if (n < LIMITS.weightKg.min || n > LIMITS.weightKg.max) return { ok: false, error: msg('workout.error.weightRange') };
   return { ok: true, value: Math.round(n * 4) / 4 };
 }
 
@@ -183,39 +175,29 @@ export function personalRecordSetIds(
   return ids;
 }
 
-/** Valores para precargar la siguiente serie: la última de la sesión o, si no hay, la de la última vez. */
-export function suggestNextSet(
-  currentSets: readonly WorkoutSet[],
-  lastTime: readonly WorkoutSet[],
-): { reps: number; weightKg: number } | undefined {
-  const source = currentSets.at(-1) ?? lastTime[Math.min(currentSets.length, lastTime.length - 1)];
+type SetValues = Pick<WorkoutSet, 'reps' | 'weightKg'>;
+
+/**
+ * Valores para precargar la siguiente serie:
+ * - sin series hoy, la primera de la última vez;
+ * - si hoy se está repitiendo lo de la última vez, la serie equivalente de entonces (60×8, 60×8, 60×7…);
+ * - si hoy se han cambiado los valores, los de la última serie registrada.
+ */
+export function suggestNextSet(currentSets: readonly SetValues[], lastTime: readonly SetValues[]): SetValues | undefined {
+  const last = currentSets.at(-1);
+  const n = currentSets.length;
+  const before = lastTime[n - 1];
+  const following = lastTime[n];
+  const repeating = !last || (before && before.reps === last.reps && before.weightKg === last.weightKg);
+  const source = repeating && following ? following : (last ?? undefined);
   return source ? { reps: source.reps, weightKg: source.weightKg } : undefined;
 }
 
-const fmtKg = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 2 });
-
-/** "60 kg × 8" o "× 12" (peso corporal). */
-export function formatSet(s: Pick<WorkoutSet, 'reps' | 'weightKg'>): string {
-  return s.weightKg > 0 ? `${fmtKg(s.weightKg)} kg × ${s.reps}` : `${s.reps} reps`;
-}
-
-/** Resumen compacto de la última vez: "3 × 8 · 60 kg" si todas iguales, si no "60×8, 62,5×6". */
-export function formatSetsCompact(sets: readonly Pick<WorkoutSet, 'reps' | 'weightKg'>[]): string {
-  if (sets.length === 0) return '';
-  const allSame = sets.every((s) => s.reps === sets[0].reps && s.weightKg === sets[0].weightKg);
-  if (allSame) {
-    const w = sets[0].weightKg > 0 ? ` · ${fmtKg(sets[0].weightKg)} kg` : '';
-    return `${sets.length} × ${sets[0].reps}${w}`;
-  }
-  return sets.map((s) => (s.weightKg > 0 ? `${fmtKg(s.weightKg)}×${s.reps}` : `${s.reps}`)).join(', ');
-}
-
-/** Nombre por defecto a partir de los grupos trabajados: "Pecho · Brazos". */
-export function sessionTitleFromGroups(groups: readonly MuscleGroup[]): string | undefined {
+/** Más de tres grupos es un entreno de cuerpo completo; sin series no hay grupos. */
+export function sessionGroups(groups: readonly MuscleGroup[]): MuscleGroup[] | 'fullBody' | undefined {
   const unique = [...new Set(groups)];
   if (unique.length === 0) return undefined;
-  if (unique.length > 3) return 'Cuerpo completo';
-  return unique.map(muscleLabel).join(' · ');
+  return unique.length > 3 ? 'fullBody' : unique;
 }
 
 /** Normaliza un nombre de ejercicio para evitar duplicados ("press banca" ≈ "Press  Banca"). */
@@ -224,11 +206,11 @@ export function normalizeExerciseName(raw: string): string {
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }
 
-export function validateExerciseName(raw: string, existing: readonly Pick<Exercise, 'name'>[]): string | undefined {
+export function validateExerciseName(raw: string, existing: readonly Pick<Exercise, 'name'>[]): Msg | undefined {
   const name = normalizeExerciseName(raw);
-  if (name.length < 3) return 'Mínimo 3 caracteres';
-  if (name.length > 60) return 'Máximo 60 caracteres';
-  const key = name.toLocaleLowerCase('es-ES');
-  if (existing.some((e) => e.name.toLocaleLowerCase('es-ES') === key)) return 'Ya existe un ejercicio con ese nombre';
+  if (name.length < 3) return msg('error.minChars', { min: 3 });
+  if (name.length > 60) return msg('error.maxChars', { max: 60 });
+  const key = name.toLowerCase();
+  if (existing.some((e) => e.name.toLowerCase() === key)) return msg('workout.error.duplicate');
   return undefined;
 }

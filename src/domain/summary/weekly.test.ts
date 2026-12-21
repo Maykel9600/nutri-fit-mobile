@@ -1,7 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { buildWeeklySummary, formatWeekRange, kcalStatus, weekStart, weeklyInsights, type DayInput } from './weekly';
+import { getI18n } from '@/i18n/i18n';
 
+import { buildWeeklySummary, kcalStatus, weekStart, weeklyInsights, type DayInput } from './weekly';
+
+const { m } = getI18n('es');
 const TARGETS = { kcal: 2500, proteinG: 150 };
 
 const day = (date: string, over: Partial<DayInput> = {}): DayInput => ({
@@ -21,12 +24,6 @@ describe('semanas', () => {
     expect(weekStart('2026-12-21')).toBe('2026-12-21'); // lunes
     expect(weekStart('2026-12-27')).toBe('2026-12-21'); // domingo
     expect(weekStart('2027-01-01')).toBe('2026-12-28'); // cruza de año
-  });
-
-  it('formatea el rango', () => {
-    expect(formatWeekRange('2026-12-14')).toBe('14–20 dic');
-    expect(formatWeekRange('2026-11-30')).toBe('30 nov – 6 dic');
-    expect(formatWeekRange('2026-12-28')).toBe('28 dic 2026 – 3 ene 2027');
   });
 });
 
@@ -75,7 +72,7 @@ describe('buildWeeklySummary', () => {
     expect(w.avgKcal).toBe(0);
     expect(w.elapsedDays).toBe(0);
     expect(w.workouts).toBe(1); // lo entrenado hoy sí cuenta
-    expect(weeklyInsights(w, TARGETS)[0].text).toContain('acaba de empezar');
+    expect(m(weeklyInsights(w, TARGETS)[0].text)).toContain('acaba de empezar');
 
     const done = buildWeeklySummary('2026-12-21', [day('2026-12-21', { habitsCompleted: true })], '2026-12-21');
     expect(done.elapsedDays).toBe(1);
@@ -94,7 +91,7 @@ describe('weeklyInsights', () => {
 
   it('detecta exceso de calorías y poca proteína', () => {
     const w = buildWeeklySummary('2026-12-14', full(3000, 100), '2026-12-21', TARGETS);
-    const texts = weeklyInsights(w, TARGETS).map((i) => i.text);
+    const texts = weeklyInsights(w, TARGETS).map((i) => m(i.text));
     expect(texts[0]).toContain('superas tu objetivo de calorías en un 20\u00a0%');
     expect(texts[1]).toContain('Llegaste a la proteína 0 de 7 días');
   });
@@ -107,7 +104,7 @@ describe('weeklyInsights', () => {
       '2026-12-21',
       TARGETS,
     );
-    const texts = weeklyInsights(week, TARGETS, prev).map((i) => i.text);
+    const texts = weeklyInsights(week, TARGETS, prev).map((i) => m(i.text));
     expect(texts).toContain('7 entrenos; volumen +16\u00a0% respecto a la semana anterior.');
     expect(texts).toContain('Hábitos cumplidos 7 de 7 días.');
   });

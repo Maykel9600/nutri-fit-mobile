@@ -3,15 +3,13 @@
  * TypeScript puro; la UI solo pinta lo que devuelve `buildWeeklySummary`.
  */
 import { addDays, fromDateKey } from '@/domain/diary/dates';
+import { msg, type Msg } from '@/domain/message';
 import type { MacroTargets } from '@/domain/nutrition/types';
 
 /** Margen para considerar un día "en objetivo" de calorías (±10 %). */
 export const KCAL_TOLERANCE = 0.1;
 /** Proporción del objetivo de proteína que cuenta como "cumplido" (90 %). */
 export const PROTEIN_OK_RATIO = 0.9;
-
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-export const WEEKDAY_SHORT = ['L', 'M', 'X', 'J', 'V', 'S', 'D'] as const;
 
 /** Lunes de la semana del día dado (semana europea). */
 export function weekStart(dateKey: string): string {
@@ -20,19 +18,6 @@ export function weekStart(dateKey: string): string {
 }
 
 export const weekDays = (start: string) => Array.from({ length: 7 }, (_, i) => addDays(start, i));
-
-/** "15–21 dic", "29 dic – 4 ene" o "29 dic 2025 – 4 ene 2026". */
-export function formatWeekRange(start: string): string {
-  const a = fromDateKey(start);
-  const b = fromDateKey(addDays(start, 6));
-  if (a.getFullYear() !== b.getFullYear()) {
-    return `${a.getDate()} ${MONTHS[a.getMonth()]} ${a.getFullYear()} – ${b.getDate()} ${MONTHS[b.getMonth()]} ${b.getFullYear()}`;
-  }
-  if (a.getMonth() !== b.getMonth()) {
-    return `${a.getDate()} ${MONTHS[a.getMonth()]} – ${b.getDate()} ${MONTHS[b.getMonth()]}`;
-  }
-  return `${a.getDate()}–${b.getDate()} ${MONTHS[a.getMonth()]}`;
-}
 
 export interface DayInput {
   date: string;
@@ -137,12 +122,10 @@ export function buildWeeklySummary(
 export type InsightTone = 'good' | 'warning' | 'info';
 export interface Insight {
   tone: InsightTone;
-  text: string;
+  text: Msg;
 }
 
-/** Espacio de no separación: «20 %» nunca se parte entre líneas. */
-const pct = (n: number) => `${Math.round(Math.abs(n) * 100)}\u00a0%`;
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const pct = (n: number) => Math.round(Math.abs(n) * 100);
 
 /** Hasta 4 conclusiones accionables, de más a menos importante. */
 export function weeklyInsights(
@@ -151,60 +134,36 @@ export function weeklyInsights(
   previous?: WeeklySummary,
 ): Insight[] {
   const out: Insight[] = [];
+  const add = (tone: InsightTone, text: Msg) => out.push({ tone, text });
 
   if (week.loggedDays === 0) {
     const hasToday = week.days.some((d) => d.kcalStatus === 'today' && d.kcal > 0);
-    out.push({
-      tone: 'info',
-      text: hasToday
-        ? 'La semana acaba de empezar: las medias aparecen cuando cierres el primer día.'
-        : 'Aún no hay comidas registradas esta semana: añade alguna en Diario para ver tus medias.',
-    });
+    add('info', msg(hasToday ? 'insight.weekStarting' : 'insight.noMeals'));
   } else if (targets) {
     const diff = week.avgKcal / targets.kcal - 1;
-    if (diff > KCAL_TOLERANCE) {
-      out.push({ tone: 'warning', text: `De media superas tu objetivo de calorías en un ${pct(diff)}.` });
-    } else if (diff < -KCAL_TOLERANCE) {
-      out.push({ tone: 'warning', text: `De media te quedas un ${pct(diff)} por debajo de tu objetivo de calorías.` });
-    } else {
-      out.push({ tone: 'good', text: 'Tu media de calorías está dentro del objetivo (±10\u00a0%).' });
-    }
+    if (diff > KCAL_TOLERANCE) add('warning', msg('insight.kcalOver', { pct: pct(diff) }));
+    else if (diff < -KCAL_TOLERANCE) add('warning', msg('insight.kcalUnder', { pct: pct(diff) }));
+    else add('good', msg('insight.kcalOk', { pct: pct(KCAL_TOLERANCE) }));
 
-    if (week.proteinOnTargetDays < Math.ceil(week.loggedDays / 2)) {
-      out.push({
-        tone: 'warning',
-        text: `Llegaste a la proteína ${week.proteinOnTargetDays} de ${plural(week.loggedDays, 'día', 'días')} registrados: prueba a incluir una fuente de proteína en cada comida.`,
-      });
-    } else {
-      out.push({
-        tone: 'good',
-        text: `Proteína cumplida ${week.proteinOnTargetDays} de ${plural(week.loggedDays, 'día', 'días')} registrados.`,
-      });
-    }
+    const params = { n: week.proteinOnTargetDays, total: week.loggedDays };
+    if (week.proteinOnTargetDays < Math.ceil(week.loggedDays / 2)) add('warning', msg('insight.proteinLow', params));
+    else add('good', msg('insight.proteinOk', params));
   }
 
   if (week.workouts === 0) {
-    if (week.elapsedDays >= 3) out.push({ tone: 'info', text: 'Sin entrenos registrados esta semana.' });
+    if (week.elapsedDays >= 3) add('info', msg('insight.noWorkouts'));
   } else if (previous && previous.volumeKg > 0 && week.days.every((d) => d.kcalStatus !== 'future')) {
     const change = week.volumeKg / previous.volumeKg - 1;
-    const sign = change >= 0 ? '+' : '−';
-    out.push({
-      tone: change >= 0 ? 'good' : 'info',
-      text: `${plural(week.workouts, 'entreno', 'entrenos')}; volumen ${sign}${pct(change)} respecto a la semana anterior.`,
-    });
-  } else {
-    out.push({
-      tone: week.workouts >= 3 ? 'good' : 'info',
-      text: `${plural(week.workouts, 'entreno', 'entrenos')} esta semana${week.workouts >= 3 ? ': buena constancia' : ''}.`,
-    });
-  }
+    add(
+      change >= 0 ? 'good' : 'info',
+      msg('insight.volume', { n: week.workouts, sign: change >= 0 ? '+' : '−', pct: pct(change) }),
+    );
+  } else if (week.workouts >= 3) add('good', msg('insight.workoutsGood', { n: week.workouts }));
+  else add('info', msg('insight.workouts', { n: week.workouts }));
 
   if (week.elapsedDays > 0) {
     const ratio = week.habitDays / week.elapsedDays;
-    out.push({
-      tone: ratio >= 0.7 ? 'good' : 'info',
-      text: `Hábitos cumplidos ${week.habitDays} de ${plural(week.elapsedDays, 'día', 'días')}.`,
-    });
+    add(ratio >= 0.7 ? 'good' : 'info', msg('insight.habits', { n: week.habitDays, total: week.elapsedDays }));
   }
 
   return out.slice(0, 4);

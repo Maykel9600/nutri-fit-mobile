@@ -1,11 +1,15 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { addDays, formatDayLabel, fromDateKey, isDateKey, toDateKey } from './dates';
+import { getI18n } from '@/i18n/i18n';
+
+import { addDays, fromDateKey, isDateKey, toDateKey } from './dates';
 import {
   buildMealEntry,
   dayProgress,
+  duplicateEntries,
+  editMealEntry,
   groupByMeal,
-  parseGrams,
+  parseAmount,
   progress,
   quickPortions,
   suggestMeal,
@@ -23,6 +27,9 @@ const food = {
 const entry = (id: string, meal: MealEntry['meal'], createdAt: string, grams = 100): MealEntry =>
   buildMealEntry({ id, food, grams, meal, date: '2026-12-21', createdAt });
 
+const { m } = getI18n('es');
+const parseGrams = (text: string) => parseAmount(text, {}, 'g');
+
 describe('fechas', () => {
   it('usa el día local y suma días cruzando meses y años', () => {
     expect(toDateKey(new Date(2026, 11, 21, 0, 30))).toBe('2026-12-21');
@@ -36,15 +43,6 @@ describe('fechas', () => {
     expect(isDateKey('2026-02-30')).toBe(false);
     expect(isDateKey('21/12/2026')).toBe(false);
     expect(isDateKey(undefined)).toBe(false);
-  });
-
-  it('etiqueta los días en español', () => {
-    const today = '2026-12-21';
-    expect(formatDayLabel(today, today)).toBe('Hoy');
-    expect(formatDayLabel('2026-12-20', today)).toBe('Ayer');
-    expect(formatDayLabel('2026-12-22', today)).toBe('Mañana');
-    expect(formatDayLabel('2026-12-17', today)).toBe('jueves, 17 dic');
-    expect(formatDayLabel('2025-12-17', today)).toBe('miércoles, 17 dic 2025');
   });
 });
 
@@ -84,24 +82,59 @@ describe('entradas y totales', () => {
   });
 });
 
+describe('editar y duplicar', () => {
+  it('mover de comida sin cambiar la cantidad conserva los nutrientes registrados', () => {
+    const old = entry('a', 'breakfast', '2026-12-21T08:00:00Z', 150);
+    const corrected = { ...food, name: 'Yogur', per100g: { ...food.per100g, kcal: 50 } };
+    const next = (grams: number) =>
+      buildMealEntry({ id: 'a', food: corrected, grams, meal: 'dinner', date: old.date, createdAt: old.createdAt });
+    expect(editMealEntry(old, next(150))).toMatchObject({ meal: 'dinner', kcal: 147, foodName: 'Yogur griego (Danone)' });
+    expect(editMealEntry(old, next(100))).toMatchObject({ kcal: 50, foodName: 'Yogur (Danone)' });
+  });
+
+  it('duplica como registros nuevos, en orden y sin tocar los originales', () => {
+    const source = [entry('b', 'lunch', '2026-12-20T14:00:00Z'), entry('a', 'breakfast', '2026-12-20T08:00:00Z')];
+    const before = structuredClone(source);
+    let n = 0;
+    const copies = duplicateEntries(source, { date: '2026-12-22', now: new Date('2026-12-22T09:00:00Z'), newId: () => `n${++n}` });
+    expect(copies.map((c) => [c.id, c.meal, c.date])).toEqual([
+      ['n1', 'breakfast', '2026-12-22'],
+      ['n2', 'lunch', '2026-12-22'],
+    ]);
+    expect(copies[0].createdAt < copies[1].createdAt).toBe(true);
+    expect(copies[0].kcal).toBe(source[1].kcal);
+    expect(source).toEqual(before);
+  });
+});
+
 describe('entrada de cantidad', () => {
   it('acepta coma decimal y redondea a 1 decimal', () => {
-    expect(parseGrams(' 12,55 ')).toEqual({ ok: true, grams: 12.6 });
-    expect(parseGrams('150')).toEqual({ ok: true, grams: 150 });
+    expect(parseGrams(' 12,55 ')).toEqual({ ok: true, amount: 12.6, grams: 12.6 });
+    expect(parseGrams('150')).toEqual({ ok: true, amount: 150, grams: 150 });
   });
 
   it('rechaza vacíos, texto y valores fuera de rango', () => {
     expect(parseGrams('')).toMatchObject({ ok: false });
     expect(parseGrams('abc')).toMatchObject({ ok: false });
     expect(parseGrams('-5')).toMatchObject({ ok: false });
-    expect(parseGrams('0')).toMatchObject({ ok: false, error: 'Mínimo 1 g.' });
-    expect(parseGrams('2500')).toMatchObject({ ok: false, error: 'Máximo 2000 g por entrada.' });
+    const errorOf = (text: string) => {
+      const r = parseGrams(text);
+      return r.ok ? undefined : m(r.error);
+    };
+    expect(errorOf('0')).toBe('Mínimo 1 g.');
+    expect(errorOf('2500')).toBe('Máximo 2.000 g por entrada.');
+  });
+
+  it('convierte la porción a gramos y aplica los límites sobre el resultado', () => {
+    const whey = { servingG: 30, servingUnit: 'scoop' as const };
+    expect(parseAmount('1,5', whey, 'scoop')).toEqual({ ok: true, amount: 1.5, grams: 45 });
+    expect(parseAmount('100', whey, 'scoop').ok).toBe(false);
   });
 
   it('propone la ración de la fuente primero sin duplicar', () => {
-    expect(quickPortions(150).map((p) => p.grams)).toEqual([150, 50, 100, 200]);
-    expect(quickPortions(30)[0].label).toBe('1 ración · 30 g');
-    expect(quickPortions(undefined).map((p) => p.grams)).toEqual([50, 100, 150, 200]);
+    expect(quickPortions({ servingG: 150 }).map((p) => p.grams)).toEqual([150, 50, 100, 200]);
+    expect(quickPortions({ servingG: 30, servingUnit: 'scoop' })[0]).toEqual({ amount: 1, unit: 'scoop', grams: 30 });
+    expect(quickPortions({}).map((p) => p.grams)).toEqual([50, 100, 150, 200]);
   });
 
   it('sugiere la comida según la hora', () => {

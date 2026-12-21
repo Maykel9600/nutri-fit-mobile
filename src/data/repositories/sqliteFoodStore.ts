@@ -1,9 +1,9 @@
 import { getDb } from '@/data/db/client';
-import type { FoodSource, StoredFood } from '@/domain/foods/types';
+import type { BaseUnit, FoodSource, ServingUnit, StoredFood } from '@/domain/foods/types';
 
 import type { FoodStore } from './foodRepository.core';
 
-interface FoodRow {
+export interface FoodRow {
   id: string;
   source: FoodSource;
   source_id: string;
@@ -17,13 +17,15 @@ interface FoodRow {
   fat_100g: number;
   fiber_100g: number | null;
   serving_g: number | null;
+  base_unit: BaseUnit;
+  serving_unit: ServingUnit;
   is_favorite: number;
 }
 
-const FOOD_COLUMNS =
-  'id, source, source_id, barcode, name, brand, image_url, kcal_100g, protein_100g, carbs_100g, fat_100g, fiber_100g, serving_g, is_favorite';
+export const FOOD_COLUMNS =
+  'id, source, source_id, barcode, name, brand, image_url, kcal_100g, protein_100g, carbs_100g, fat_100g, fiber_100g, serving_g, base_unit, serving_unit, is_favorite';
 
-function toFood(r: FoodRow): StoredFood {
+export function toFood(r: FoodRow): StoredFood {
   return {
     id: r.id,
     source: r.source,
@@ -40,6 +42,8 @@ function toFood(r: FoodRow): StoredFood {
       ...(r.fiber_100g !== null ? { fiberG: r.fiber_100g } : {}),
     },
     servingG: r.serving_g ?? undefined,
+    baseUnit: r.base_unit,
+    servingUnit: r.serving_unit,
     isFavorite: r.is_favorite === 1,
   };
 }
@@ -56,14 +60,15 @@ export const sqliteFoodStore: FoodStore = {
         // Se actualizan los datos de la API pero se conservan favorito y último uso.
         await db.runAsync(
           `INSERT INTO foods (id, source, source_id, barcode, name, brand, image_url, kcal_100g, protein_100g,
-                              carbs_100g, fat_100g, fiber_100g, serving_g, fetched_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                              carbs_100g, fat_100g, fiber_100g, serving_g, base_unit, serving_unit, fetched_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              barcode = excluded.barcode, name = excluded.name, brand = excluded.brand,
              image_url = excluded.image_url, kcal_100g = excluded.kcal_100g,
              protein_100g = excluded.protein_100g, carbs_100g = excluded.carbs_100g,
              fat_100g = excluded.fat_100g, fiber_100g = excluded.fiber_100g,
-             serving_g = excluded.serving_g, fetched_at = excluded.fetched_at`,
+             serving_g = excluded.serving_g, base_unit = excluded.base_unit,
+             serving_unit = excluded.serving_unit, fetched_at = excluded.fetched_at`,
           [
             f.id,
             f.source,
@@ -78,6 +83,8 @@ export const sqliteFoodStore: FoodStore = {
             f.per100g.fatG,
             f.per100g.fiberG ?? null,
             f.servingG ?? null,
+            f.baseUnit ?? 'g',
+            f.servingUnit ?? 'serving',
             fetchedAt,
           ],
         );
@@ -120,7 +127,7 @@ export const sqliteFoodStore: FoodStore = {
     const pattern = likePattern(query);
     const rows = await db.getAllAsync<FoodRow>(
       `SELECT ${FOOD_COLUMNS} FROM foods
-       WHERE name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\'
+       WHERE archived = 0 AND (name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\')
        ORDER BY is_favorite DESC, last_used_at DESC, name
        LIMIT ?`,
       [pattern, pattern, limit],
@@ -144,7 +151,7 @@ export const sqliteFoodStore: FoodStore = {
   async listFavorites() {
     const db = await getDb();
     const rows = await db.getAllAsync<FoodRow>(
-      `SELECT ${FOOD_COLUMNS} FROM foods WHERE is_favorite = 1 ORDER BY name LIMIT 50`,
+      `SELECT ${FOOD_COLUMNS} FROM foods WHERE is_favorite = 1 AND archived = 0 ORDER BY name LIMIT 50`,
     );
     return rows.map(toFood);
   },
@@ -157,10 +164,25 @@ export const sqliteFoodStore: FoodStore = {
   async listRecentFoods(limit) {
     const db = await getDb();
     const rows = await db.getAllAsync<FoodRow>(
-      `SELECT ${FOOD_COLUMNS} FROM foods WHERE last_used_at IS NOT NULL ORDER BY last_used_at DESC LIMIT ?`,
+      `SELECT ${FOOD_COLUMNS} FROM foods WHERE last_used_at IS NOT NULL AND archived = 0 ORDER BY last_used_at DESC LIMIT ?`,
       [limit],
     );
     return rows.map(toFood);
+  },
+
+  async listOwn() {
+    const db = await getDb();
+    const rows = await db.getAllAsync<FoodRow>(
+      `SELECT ${FOOD_COLUMNS} FROM foods
+       WHERE archived = 0 AND (source = 'custom' OR is_favorite = 1)
+       ORDER BY source = 'custom' DESC, is_favorite DESC, last_used_at DESC, name COLLATE NOCASE`,
+    );
+    return rows.map(toFood);
+  },
+
+  async archive(id) {
+    const db = await getDb();
+    await db.runAsync(`UPDATE foods SET archived = 1, is_favorite = 0 WHERE id = ? AND source = 'custom'`, [id]);
   },
 
   async listRecentQueries(source, limit) {

@@ -9,6 +9,7 @@ import { addDays, fromDateKey } from '@/domain/diary/dates';
 import { buildMealEntry } from '@/domain/diary/diary';
 import type { MealEntry, MealType } from '@/domain/diary/types';
 import type { Food } from '@/domain/foods/types';
+import type { Locale } from '@/i18n/i18n';
 
 export const DEMO_DAYS = 13;
 export const DEMO_PREFIX = 'demo-';
@@ -51,6 +52,25 @@ export const DEMO_FOODS = {
 
 type FoodKey = keyof typeof DEMO_FOODS;
 
+const DEMO_FOODS_EN: Record<FoodKey, string> = {
+  oats: 'Rolled oats',
+  yogurt: 'Light Greek yogurt',
+  banana: 'Banana',
+  chicken: 'Grilled chicken breast',
+  rice: 'Cooked white rice',
+  oil: 'Extra virgin olive oil',
+  bread: 'Wholemeal bread',
+  egg: 'Boiled egg',
+  apple: 'Apple',
+  salmon: 'Baked salmon',
+  lentils: 'Cooked lentils',
+  pasta: 'Cooked pasta',
+  tuna: 'Tuna in water',
+};
+
+const demoFood = (key: FoodKey, locale: Locale): Food =>
+  locale === 'en' ? { ...DEMO_FOODS[key], name: DEMO_FOODS_EN[key] } : DEMO_FOODS[key];
+
 /** Menú base ≈ 2.500 kcal; se escala al objetivo del usuario con variación diaria. */
 const MENUS: Record<MealType, [FoodKey, number][][]> = {
   breakfast: [
@@ -82,9 +102,9 @@ interface SetPlan {
   step?: number;
 }
 
-const ROUTINES: Record<number, { name: string; plan: SetPlan[] }> = {
+const ROUTINES: Record<number, { name: Record<Locale, string>; plan: SetPlan[] }> = {
   1: {
-    name: 'Empuje',
+    name: { es: 'Empuje', en: 'Push' },
     plan: [
       { exerciseId: 'ex-bench', sets: 3, reps: 8, kg: 60, step: 2.5 },
       { exerciseId: 'ex-ohp', sets: 3, reps: 8, kg: 37.5, step: 2.5 },
@@ -93,7 +113,7 @@ const ROUTINES: Record<number, { name: string; plan: SetPlan[] }> = {
     ],
   },
   2: {
-    name: 'Pierna',
+    name: { es: 'Pierna', en: 'Legs' },
     plan: [
       { exerciseId: 'ex-squat', sets: 4, reps: 6, kg: 80, step: 5 },
       { exerciseId: 'ex-rdl', sets: 3, reps: 8, kg: 70, step: 5 },
@@ -102,7 +122,7 @@ const ROUTINES: Record<number, { name: string; plan: SetPlan[] }> = {
     ],
   },
   4: {
-    name: 'Tirón',
+    name: { es: 'Tirón', en: 'Pull' },
     plan: [
       { exerciseId: 'ex-deadlift', sets: 3, reps: 5, kg: 100, step: 5 },
       { exerciseId: 'ex-pullup', sets: 4, reps: 6, kg: 0 },
@@ -111,7 +131,7 @@ const ROUTINES: Record<number, { name: string; plan: SetPlan[] }> = {
     ],
   },
   6: {
-    name: 'Cuerpo completo',
+    name: { es: 'Cuerpo completo', en: 'Full body' },
     plan: [
       { exerciseId: 'ex-squat', sets: 3, reps: 8, kg: 70, step: 2.5 },
       { exerciseId: 'ex-bench', sets: 3, reps: 10, kg: 52.5, step: 2.5 },
@@ -158,12 +178,14 @@ const round = (n: number, step: number) => Math.round(n / step) * step;
  */
 export function generateDemoData(opts: {
   today: string;
+  locale?: Locale;
   targetKcal?: number;
   waterTargetMl?: number;
   seed?: number;
   skipMealDates?: ReadonlySet<string>;
   skipWorkoutDates?: ReadonlySet<string>;
 }): DemoData {
+  const locale = opts.locale ?? 'es';
   const rand = seededRandom(opts.seed ?? 42);
   const between = (min: number, max: number) => min + rand() * (max - min);
   const scaleBase = (opts.targetKcal ?? BASE_KCAL) / BASE_KCAL;
@@ -191,7 +213,7 @@ export function generateDemoData(opts: {
           meals.push(
             buildMealEntry({
               id: `${DEMO_PREFIX}meal-${date}-${meal}-${idx}`,
-              food: DEMO_FOODS[key],
+              food: demoFood(key, locale),
               grams: Math.max(5, round(grams * dayFactor, 5)),
               meal,
               date,
@@ -222,7 +244,7 @@ export function generateDemoData(opts: {
       sessions.push({
         id: sessionId,
         date,
-        name: routine.name,
+        name: routine.name[locale],
         startedAt: at(date, 18, startMin),
         finishedAt: at(date, 18, startMin + duration),
         sets,
@@ -240,5 +262,5 @@ export function generateDemoData(opts: {
     if (trained) habitLogs.push({ date, habitId: 'workout', value: 1 });
   }
 
-  return { foods: Object.values(DEMO_FOODS), meals, sessions, habitLogs };
+  return { foods: (Object.keys(DEMO_FOODS) as FoodKey[]).map((key) => demoFood(key, locale)), meals, sessions, habitLogs };
 }

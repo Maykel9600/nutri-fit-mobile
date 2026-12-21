@@ -21,16 +21,3 @@ export function addDays(key: string, days: number): string {
   d.setDate(d.getDate() + days);
   return toDateKey(d);
 }
-
-const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-
-/** "Hoy", "Ayer", "Mañana" o "lunes, 21 dic". Sin depender de Intl (no siempre completo en Android). */
-export function formatDayLabel(key: string, todayKey: string): string {
-  if (key === todayKey) return 'Hoy';
-  if (key === addDays(todayKey, -1)) return 'Ayer';
-  if (key === addDays(todayKey, 1)) return 'Mañana';
-  const d = fromDateKey(key);
-  const label = `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
-  return d.getFullYear() === fromDateKey(todayKey).getFullYear() ? label : `${label} ${d.getFullYear()}`;
-}

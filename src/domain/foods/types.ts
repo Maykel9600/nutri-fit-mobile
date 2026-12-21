@@ -1,6 +1,13 @@
 export type FoodSource = 'off' | 'usda' | 'custom';
 
-/** Valores nutricionales por 100 g. */
+/** Unidad en la que se expresan los valores «por 100» del alimento. */
+export type BaseUnit = 'g' | 'ml';
+/** Cómo se llama una porción del alimento. */
+export type ServingUnit = 'serving' | 'unit' | 'scoop';
+/** Unidad en la que el usuario indica una cantidad. */
+export type AmountUnit = BaseUnit | ServingUnit;
+
+/** Valores nutricionales por 100 g (o por 100 ml si `baseUnit` es `ml`). */
 export interface NutrientsPer100g {
   kcal: number;
   proteinG: number;
@@ -20,8 +27,12 @@ export interface Food {
   brand?: string;
   imageUrl?: string;
   per100g: NutrientsPer100g;
-  /** Gramos de una ración, si la fuente la indica. */
+  /** Tamaño de una porción en la unidad base (g o ml), si se conoce. */
   servingG?: number;
+  /** Por defecto `g`. */
+  baseUnit?: BaseUnit;
+  /** Por defecto `serving`. */
+  servingUnit?: ServingUnit;
 }
 
 /** Alimento tal como sale de la caché local, con datos propios del usuario. */

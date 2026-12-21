@@ -3,14 +3,12 @@ import { describe, expect, it } from '@jest/globals';
 import {
   durationMinutes,
   estimate1RM,
-  formatSet,
-  formatSetsCompact,
   groupByExercise,
   parseReps,
   parseWeight,
   personalRecordSetIds,
   recordsByExercise,
-  sessionTitleFromGroups,
+  sessionGroups,
   suggestNextSet,
   summarizeSession,
   validateExerciseName,
@@ -106,16 +104,17 @@ describe('ayudas de UI', () => {
     expect(suggestNextSet([], [])).toBeUndefined();
   });
 
-  it('formatea series', () => {
-    expect(formatSet({ reps: 8, weightKg: 62.5 })).toBe('62,5 kg × 8');
-    expect(formatSet({ reps: 12, weightKg: 0 })).toBe('12 reps');
-    expect(formatSetsCompact([set('a', 8, 60), set('a', 8, 60), set('a', 8, 60)])).toBe('3 × 8 · 60 kg');
-    expect(formatSetsCompact([set('a', 8, 60), set('a', 6, 62.5)])).toBe('60×8, 62,5×6');
+  it('sigue serie a serie la última vez mientras se repita, y luego mantiene lo último', () => {
+    const last = [set('bench', 8, 60), set('bench', 8, 62.5), set('bench', 6, 65)];
+    expect(suggestNextSet([set('bench', 8, 60)], last)).toEqual({ reps: 8, weightKg: 62.5 });
+    expect(suggestNextSet([set('bench', 8, 60), set('bench', 8, 62.5)], last)).toEqual({ reps: 6, weightKg: 65 });
+    expect(suggestNextSet([set('bench', 8, 60), set('bench', 9, 62.5)], last)).toEqual({ reps: 9, weightKg: 62.5 });
+    expect(suggestNextSet(last, last)).toEqual({ reps: 6, weightKg: 65 });
   });
 
   it('título por grupos musculares', () => {
-    expect(sessionTitleFromGroups(['chest', 'arms', 'chest'])).toBe('Pecho · Brazos');
-    expect(sessionTitleFromGroups(['chest', 'back', 'legs', 'shoulders'])).toBe('Cuerpo completo');
-    expect(sessionTitleFromGroups([])).toBeUndefined();
+    expect(sessionGroups(['chest', 'arms', 'chest'])).toEqual(['chest', 'arms']);
+    expect(sessionGroups(['chest', 'back', 'legs', 'shoulders'])).toBe('fullBody');
+    expect(sessionGroups([])).toBeUndefined();
   });
 });
