@@ -2,16 +2,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { addDays, formatDayLabel, toDateKey } from '@/domain/diary/dates';
-import { formatWeekRange, weekStart, type DaySummary, type Insight, type WeeklySummary } from '@/domain/summary/weekly';
+import { addDays, toDateKey } from '@/domain/diary/dates';
+import { weekStart, type DaySummary, type Insight, type WeeklySummary } from '@/domain/summary/weekly';
+import { useI18n } from '@/i18n/useI18n';
 import { StateView } from '@/ui/components/StateView';
-import { capitalizeFirst } from '@/lib/text';
-import { colors, radius, spacing } from '@/ui/theme';
+import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 import { KcalWeekChart } from './KcalWeekChart';
 import { useWeeklySummary } from './summaryQueries';
-
-const fmt = (n: number) => n.toLocaleString('es-ES');
 
 function defaultSelection(week: WeeklySummary, today: string): string {
   if (week.days.some((d) => d.date === today)) return today;
@@ -19,6 +17,9 @@ function defaultSelection(week: WeeklySummary, today: string): string {
 }
 
 export function WeeklySummaryScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t, int, weekRange } = useI18n();
   const currentStart = weekStart(toDateKey(new Date()));
   const [start, setStart] = useState(currentStart);
   const [selected, setSelected] = useState<Record<string, string>>({});
@@ -33,13 +34,13 @@ export function WeeklySummaryScreen() {
         hitSlop={10}
         style={styles.navButton}
         accessibilityRole="button"
-        accessibilityLabel="Semana anterior"
+        accessibilityLabel={t('summary.prevWeek')}
       >
         <Ionicons name="chevron-back" size={22} color={colors.text} />
       </Pressable>
       <View style={styles.navCenter}>
-        <Text style={styles.navTitle}>{isCurrent ? 'Esta semana' : 'Semana'}</Text>
-        <Text style={styles.muted}>{formatWeekRange(start)}</Text>
+        <Text style={styles.navTitle}>{t(isCurrent ? 'summary.thisWeek' : 'summary.week')}</Text>
+        <Text style={styles.muted}>{weekRange(start)}</Text>
       </View>
       <Pressable
         onPress={() => setStart(addDays(start, 7))}
@@ -47,7 +48,7 @@ export function WeeklySummaryScreen() {
         hitSlop={10}
         style={[styles.navButton, isCurrent && styles.disabled]}
         accessibilityRole="button"
-        accessibilityLabel="Semana siguiente"
+        accessibilityLabel={t('summary.nextWeek')}
         accessibilityState={{ disabled: isCurrent }}
       >
         <Ionicons name="chevron-forward" size={22} color={colors.text} />
@@ -64,7 +65,7 @@ export function WeeklySummaryScreen() {
     );
   }
   if (data.isError || !data.week) {
-    return <StateView kind="error" message="No se pudo calcular el resumen." onRetry={data.refetch} />;
+    return <StateView kind="error" message={t('summary.error')} onRetry={data.refetch} />;
   }
 
   const { week, insights, targets, today } = data;
@@ -77,34 +78,34 @@ export function WeeklySummaryScreen() {
 
       <View style={styles.tiles}>
         <Tile
-          label="Media diaria"
-          value={week.loggedDays ? `${fmt(week.avgKcal)}` : '—'}
+          label={t('summary.dailyAvg')}
+          value={week.loggedDays ? int(week.avgKcal) : '—'}
           unit="kcal"
-          hint={targets ? `objetivo ${fmt(targets.kcal)}` : undefined}
+          hint={targets ? t('summary.target', { n: targets.kcal }) : undefined}
         />
         <Tile
-          label="Proteína media"
-          value={week.loggedDays ? `${fmt(week.avgProteinG)}` : '—'}
+          label={t('summary.avgProtein')}
+          value={week.loggedDays ? int(week.avgProteinG) : '—'}
           unit="g"
-          hint={targets ? `objetivo ${fmt(targets.proteinG)}` : undefined}
+          hint={targets ? t('summary.target', { n: targets.proteinG }) : undefined}
         />
         <Tile
-          label="Entrenos"
+          label={t('summary.workouts')}
           value={`${week.workouts}`}
-          hint={week.volumeKg > 0 ? `${fmt(week.volumeKg)} kg de volumen` : 'sin volumen'}
+          hint={week.volumeKg > 0 ? t('summary.volume', { n: week.volumeKg }) : t('summary.noVolume')}
         />
-        <Tile label="Hábitos" value={`${week.habitDays}/${week.elapsedDays}`} hint="días cumplidos" />
+        <Tile label={t('nav.habits')} value={`${week.habitDays}/${week.elapsedDays}`} hint={t('summary.daysDone')} />
       </View>
 
       <View style={styles.card}>
         <View style={styles.cardHead}>
-          <Text style={styles.cardTitle}>Calorías por día</Text>
+          <Text style={styles.cardTitle}>{t('summary.kcalPerDay')}</Text>
           <Text style={styles.muted}>
             {week.loggedDays
-              ? `${week.kcalOnTargetDays}/${week.loggedDays} días cerrados en objetivo (±10\u00a0%)`
+              ? t('summary.onTarget', { n: week.kcalOnTargetDays, total: week.loggedDays })
               : week.days.some((d) => d.kcalStatus === 'today')
-                ? 'sin días cerrados todavía'
-                : 'sin comidas registradas'}
+                ? t('summary.noClosedDays')
+                : t('summary.noMealsLogged')}
           </Text>
         </View>
         <KcalWeekChart
@@ -118,21 +119,21 @@ export function WeeklySummaryScreen() {
 
       {insights && insights.length > 0 ? (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Conclusiones</Text>
+          <Text style={styles.cardTitle}>{t('summary.insights')}</Text>
           {insights.map((ins) => (
-            <InsightRow key={ins.text} insight={ins} />
+            <InsightRow key={ins.text.key} insight={ins} />
           ))}
         </View>
       ) : null}
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Día a día</Text>
+        <Text style={styles.cardTitle}>{t('summary.dayByDay')}</Text>
         <View style={[styles.row, styles.headerRow]}>
-          <Text style={[styles.cellDay, styles.th]}>Día</Text>
+          <Text style={[styles.cellDay, styles.th]}>{t('summary.day')}</Text>
           <Text style={[styles.cell, styles.th]}>kcal</Text>
-          <Text style={[styles.cell, styles.th]}>Prot.</Text>
-          <Text style={[styles.cellSmall, styles.th]}>Entr.</Text>
-          <Text style={[styles.cellSmall, styles.th]}>Háb.</Text>
+          <Text style={[styles.cell, styles.th]}>{t('summary.protShort')}</Text>
+          <Text style={[styles.cellSmall, styles.th]}>{t('summary.workoutShort')}</Text>
+          <Text style={[styles.cellSmall, styles.th]}>{t('summary.habitShort')}</Text>
         </View>
         {week.days.map((d) => (
           <TableRow key={d.date} day={d} today={today} />
@@ -143,6 +144,7 @@ export function WeeklySummaryScreen() {
 }
 
 function Tile({ label, value, unit, hint }: { label: string; value: string; unit?: string; hint?: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.tile} accessible accessibilityLabel={`${label}: ${value} ${unit ?? ''}. ${hint ?? ''}`}>
       <Text style={styles.muted}>{label}</Text>
@@ -155,66 +157,64 @@ function Tile({ label, value, unit, hint }: { label: string; value: string; unit
   );
 }
 
-const STATUS_TEXT: Record<DaySummary['kcalStatus'], string> = {
-  ok: 'en objetivo',
-  over: 'por encima',
-  under: 'por debajo',
-  none: 'sin registros',
-  today: 'en curso',
-  future: 'próximamente',
-};
-
 function DayDetail({ day, today }: { day: DaySummary; today: string }) {
-  const label = capitalizeFirst(formatDayLabel(day.date, today));
+  const styles = useStyles();
+  const { t, int, day: dayLabel } = useI18n();
+  const label = dayLabel(day.date, today);
   if (day.kcalStatus === 'future') {
-    return <Text style={styles.detail}>{label}: aún no ha llegado.</Text>;
+    return <Text style={styles.detail}>{label}: {t('status.future')}.</Text>;
   }
   return (
     <Text style={styles.detail} accessibilityLiveRegion="polite">
       <Text style={styles.detailStrong}>{label}</Text>
-      {day.kcal > 0 ? ` · ${fmt(day.kcal)} kcal (${STATUS_TEXT[day.kcalStatus]}) · ${fmt(day.proteinG)} g proteína` : ' · sin comidas'}
-      {day.workouts > 0 ? ` · ${day.workouts === 1 ? '1 entreno' : `${day.workouts} entrenos`}` : ''}
-      {` · hábitos ${day.habitsDone}/${day.habitsTotal}`}
+      {day.kcal > 0 ? ` · ${int(day.kcal)} kcal (${t(`status.${day.kcalStatus}`)}) · ${int(day.proteinG)} g ${t('macro.protein').toLowerCase()}` : ` · ${t('summary.noMeals')}`}
+      {day.workouts > 0 ? ` · ${t('workout.nWorkouts', { n: day.workouts })}` : ''}
+      {` · ${t('nav.habits').toLowerCase()} ${day.habitsDone}/${day.habitsTotal}`}
     </Text>
   );
 }
 
 const INSIGHT_ICON = {
-  good: { name: 'checkmark-circle', color: colors.primary },
-  warning: { name: 'alert-circle', color: colors.warning },
-  info: { name: 'information-circle', color: colors.muted },
+  good: { name: 'checkmark-circle', color: 'primary' },
+  warning: { name: 'alert-circle', color: 'warning' },
+  info: { name: 'information-circle', color: 'muted' },
 } as const;
 
 function InsightRow({ insight }: { insight: Insight }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { m } = useI18n();
   const icon = INSIGHT_ICON[insight.tone];
   return (
     <View style={styles.insight}>
-      <Ionicons name={icon.name} size={20} color={icon.color} />
-      <Text style={styles.insightText}>{insight.text}</Text>
+      <Ionicons name={icon.name} size={20} color={colors[icon.color]} />
+      <Text style={styles.insightText}>{m(insight.text)}</Text>
     </View>
   );
 }
 
 function TableRow({ day, today }: { day: DaySummary; today: string }) {
+  const styles = useStyles();
+  const { int, day: dayLabel } = useI18n();
   const future = day.kcalStatus === 'future';
-  const label = formatDayLabel(day.date, today);
+  const label = dayLabel(day.date, today);
   return (
     <View style={[styles.row, future && styles.futureRow]}>
       <Text style={styles.cellDay} numberOfLines={1}>
-        {capitalizeFirst(label)}
+        {label}
       </Text>
       <Text style={styles.cell}>
-        {day.kcal > 0 ? fmt(day.kcal) : '—'}
+        {day.kcal > 0 ? int(day.kcal) : '—'}
         {day.kcalStatus === 'over' ? ' ↑' : day.kcalStatus === 'under' ? ' ↓' : ''}
       </Text>
-      <Text style={styles.cell}>{day.kcal > 0 ? `${fmt(day.proteinG)} g` : '—'}</Text>
+      <Text style={styles.cell}>{day.kcal > 0 ? `${int(day.proteinG)} g` : '—'}</Text>
       <Text style={styles.cellSmall}>{day.workouts > 0 ? '✓' : future ? '' : '—'}</Text>
       <Text style={styles.cellSmall}>{future ? '' : `${day.habitsDone}/${day.habitsTotal}`}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing(4), gap: spacing(4), paddingBottom: spacing(12) },
   nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -273,4 +273,4 @@ const styles = StyleSheet.create({
   cellDay: { flex: 2.2, color: colors.text, fontSize: 13 },
   cell: { flex: 1.3, color: colors.text, fontSize: 13, textAlign: 'right', fontVariant: ['tabular-nums'] },
   cellSmall: { flex: 0.9, color: colors.text, fontSize: 13, textAlign: 'right', fontVariant: ['tabular-nums'] },
-});
+}));

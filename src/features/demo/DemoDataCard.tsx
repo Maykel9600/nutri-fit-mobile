@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 
 import { demoRepository } from '@/data/demo/demoRepository';
 import { DEMO_DAYS } from '@/data/demo/demoGenerator';
@@ -8,12 +8,16 @@ import { toDateKey } from '@/domain/diary/dates';
 import { personalizeHabits } from '@/domain/habits/habits';
 import { buildNutritionPlan } from '@/domain/nutrition/calculations';
 import { useProfileStore } from '@/features/profile/useProfileStore';
-import { colors, radius, spacing } from '@/ui/theme';
+import { useI18n } from '@/i18n/useI18n';
+import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 const DEMO_KEY = ['demo', 'present'] as const;
 
 /** Carga/quita datos de ejemplo de las dos últimas semanas para enseñar la app. */
 export function DemoDataCard() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t, locale } = useI18n();
   const queryClient = useQueryClient();
   const profile = useProfileStore((s) => s.profile);
   const present = useQuery({ queryKey: DEMO_KEY, queryFn: () => demoRepository.hasDemoData() });
@@ -29,6 +33,7 @@ export function DemoDataCard() {
       )[0].dailyTarget;
       return demoRepository.load({
         today: toDateKey(new Date()),
+        locale,
         targetKcal: profile ? buildNutritionPlan(profile).targets.kcal : undefined,
         waterTargetMl: water,
       });
@@ -36,23 +41,23 @@ export function DemoDataCard() {
     onSuccess: async (r) => {
       await refreshAll();
       Alert.alert(
-        'Datos de ejemplo cargados',
-        `${r.meals} alimentos en el diario, ${r.sessions} entrenos y ${r.habitLogs} registros de hábitos de los últimos ${DEMO_DAYS} días. Los días con datos tuyos no se han tocado.`,
+        t('demo.loadedTitle'),
+        t('demo.loadedBody', { meals: r.meals, workouts: r.sessions, habits: r.habitLogs, days: DEMO_DAYS }),
       );
     },
-    onError: () => Alert.alert('No se pudieron cargar', 'Inténtalo de nuevo.'),
+    onError: () => Alert.alert(t('demo.loadError'), t('common.tryAgain')),
   });
 
   const clear = useMutation({
     mutationFn: () => demoRepository.clear(),
     onSuccess: refreshAll,
-    onError: () => Alert.alert('No se pudieron quitar', 'Inténtalo de nuevo.'),
+    onError: () => Alert.alert(t('demo.clearError'), t('common.tryAgain')),
   });
 
   const confirmClear = () =>
-    Alert.alert('¿Quitar los datos de ejemplo?', 'Se borran solo los datos de demostración; lo que hayas registrado tú se conserva.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Quitar', style: 'destructive', onPress: () => clear.mutate() },
+    Alert.alert(t('demo.clearTitle'), t('demo.clearBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('common.remove'), style: 'destructive', onPress: () => clear.mutate() },
     ]);
 
   const busy = load.isPending || clear.isPending;
@@ -62,12 +67,12 @@ export function DemoDataCard() {
     <View style={styles.card}>
       <View style={styles.head}>
         <Ionicons name="sparkles-outline" size={20} color={colors.primary} />
-        <Text style={styles.title}>Datos de ejemplo</Text>
+        <Text style={styles.title}>{t('demo.title')}</Text>
       </View>
       <Text style={styles.text}>
         {hasDemo
-          ? 'Hay datos de ejemplo cargados. Puedes quitarlos cuando quieras sin perder tus propios registros.'
-          : `Rellena los últimos ${DEMO_DAYS} días con comidas, entrenos y hábitos de ejemplo para ver el resumen semanal, las rachas y los récords en acción.`}
+          ? t('demo.present')
+          : t('demo.absent', { days: DEMO_DAYS })}
       </Text>
       <Pressable
         onPress={hasDemo ? confirmClear : () => load.mutate()}
@@ -80,7 +85,7 @@ export function DemoDataCard() {
           <ActivityIndicator color={hasDemo ? colors.danger : colors.primary} />
         ) : (
           <Text style={[styles.buttonText, hasDemo && styles.buttonTextDanger]}>
-            {hasDemo ? 'Quitar datos de ejemplo' : 'Cargar datos de ejemplo'}
+            {t(hasDemo ? 'demo.clear' : 'demo.load')}
           </Text>
         )}
       </Pressable>
@@ -88,7 +93,7 @@ export function DemoDataCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   card: {
     backgroundColor: colors.card,
     borderRadius: radius,
@@ -111,4 +116,4 @@ const styles = StyleSheet.create({
   buttonText: { color: colors.primary, fontWeight: '600' },
   buttonTextDanger: { color: colors.danger },
   dim: { opacity: 0.7 },
-});
+}));

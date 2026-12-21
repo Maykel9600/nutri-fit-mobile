@@ -1,11 +1,10 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { dayProgress, type Progress } from '@/domain/diary/diary';
 import type { PortionNutrients } from '@/domain/foods/portion';
 import type { MacroTargets } from '@/domain/nutrition/types';
-import { colors, radius, spacing } from '@/ui/theme';
-
-const fmt = (n: number) => Math.round(n).toLocaleString('es-ES');
+import { useI18n } from '@/i18n/useI18n';
+import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 interface Props {
   totals: PortionNutrients;
@@ -14,11 +13,14 @@ interface Props {
 }
 
 export function DailyTotalsCard({ totals, targets }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t, int } = useI18n();
   if (!targets) {
     return (
       <View style={styles.card}>
-        <Text style={styles.kcal}>{fmt(totals.kcal)} kcal</Text>
-        <Text style={styles.muted}>Completa tu perfil para ver tus objetivos diarios.</Text>
+        <Text style={styles.kcal}>{int(totals.kcal)} kcal</Text>
+        <Text style={styles.muted}>{t('diary.completeProfile')}</Text>
       </View>
     );
   }
@@ -30,43 +32,47 @@ export function DailyTotalsCard({ totals, targets }: Props) {
     <View
       style={styles.card}
       accessible
-      accessibilityLabel={`${fmt(totals.kcal)} de ${fmt(targets.kcal)} kilocalorías. ${
-        remaining >= 0 ? `Quedan ${fmt(remaining)}` : `Te has pasado ${fmt(-remaining)}`
+      accessibilityLabel={`${t('diary.a11y.kcal', { n: totals.kcal, target: targets.kcal })} ${
+        remaining >= 0 ? t('diary.left', { n: remaining }) : t('diary.over', { n: int(-remaining) })
       }.`}
     >
       <View style={styles.kcalRow}>
         <Text style={styles.kcal}>
-          {fmt(totals.kcal)}
-          <Text style={styles.kcalTarget}> / {fmt(targets.kcal)} kcal</Text>
+          {int(totals.kcal)}
+          <Text style={styles.kcalTarget}> / {int(targets.kcal)} kcal</Text>
         </Text>
         <Text style={[styles.remaining, p.kcal.over && styles.over]}>
-          {remaining >= 0 ? `Quedan ${fmt(remaining)}` : `+${fmt(-remaining)} sobre el objetivo`}
+          {remaining >= 0 ? t('diary.left', { n: int(remaining) }) : t('diary.over', { n: int(-remaining) })}
         </Text>
       </View>
       <Bar progress={p.kcal} color={colors.primary} height={10} />
 
       <View style={styles.macros}>
-        <MacroBar label="Proteína" progress={p.protein} color={colors.protein} />
-        <MacroBar label="Carbos" progress={p.carbs} color={colors.carbs} />
-        <MacroBar label="Grasa" progress={p.fat} color={colors.fat} />
+        <MacroBar label={t('macro.protein')} progress={p.protein} color={colors.protein} />
+        <MacroBar label={t('macro.carbsShort')} progress={p.carbs} color={colors.carbs} />
+        <MacroBar label={t('macro.fat')} progress={p.fat} color={colors.fat} />
       </View>
     </View>
   );
 }
 
 function MacroBar({ label, progress, color }: { label: string; progress: Progress; color: string }) {
+  const styles = useStyles();
+  const { int } = useI18n();
   return (
     <View style={styles.macro}>
       <Text style={styles.macroLabel}>{label}</Text>
       <Bar progress={progress} color={color} height={6} />
       <Text style={[styles.macroValue, progress.over && styles.over]}>
-        {fmt(progress.consumed)} / {fmt(progress.target)} g
+        {int(progress.consumed)} / {int(progress.target)} g
       </Text>
     </View>
   );
 }
 
 function Bar({ progress, color, height }: { progress: Progress; color: string; height: number }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <View style={[styles.track, { height, borderRadius: height / 2 }]}>
       <View
@@ -81,7 +87,7 @@ function Bar({ progress, color, height }: { progress: Progress; color: string; h
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   card: {
     backgroundColor: colors.card,
     borderRadius: radius,
@@ -101,4 +107,4 @@ const styles = StyleSheet.create({
   macro: { flex: 1, gap: spacing(1) },
   macroLabel: { color: colors.muted, fontSize: 12 },
   macroValue: { color: colors.text, fontSize: 12, fontWeight: '600' },
-});
+}));

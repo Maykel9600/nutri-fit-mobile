@@ -8,7 +8,8 @@ type Status = 'idle' | 'loading' | 'ready' | 'error';
 interface ProfileState {
   profile: UserProfile | null;
   status: Status;
-  error?: string;
+  /** Falló la lectura; la pantalla muestra el texto en el idioma actual. */
+  error: boolean;
   load: () => Promise<void>;
   save: (profile: UserProfile) => Promise<void>;
 }
@@ -16,12 +17,13 @@ interface ProfileState {
 export const useProfileStore = create<ProfileState>((set) => ({
   profile: null,
   status: 'idle',
+  error: false,
   load: async () => {
-    set({ status: 'loading', error: undefined });
+    set({ status: 'loading', error: false });
     try {
       set({ profile: await profileRepository.get(), status: 'ready' });
     } catch {
-      set({ status: 'error', error: 'No se pudo leer tu perfil del dispositivo.' });
+      set({ status: 'error', error: true });
     }
   },
   save: async (profile) => {

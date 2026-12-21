@@ -1,20 +1,21 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import type { SetWithExercise, WorkoutSession } from '@/domain/workouts/workouts';
-import { formatDayLabel, toDateKey } from '@/domain/diary/dates';
+import { toDateKey } from '@/domain/diary/dates';
 import {
   groupByExercise,
   personalRecordSetIds,
-  sessionTitleFromGroups,
   summarizeSession,
 } from '@/domain/workouts/workouts';
+import { useI18n } from '@/i18n/useI18n';
 import { StateView } from '@/ui/components/StateView';
-import { colors, radius, spacing } from '@/ui/theme';
+import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 import { ExerciseCard } from './ExerciseCard';
+import { sessionDisplayName } from './sessionName';
 import { usePendingExercises, useWorkoutDraft } from './useWorkoutDraft';
 import {
   useAddSet,
@@ -27,8 +28,6 @@ import {
   useWorkoutSession,
 } from './workoutQueries';
 
-const fmt = (n: number) => n.toLocaleString('es-ES');
-
 const timeOf = (iso: string) => {
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -36,16 +35,20 @@ const timeOf = (iso: string) => {
 
 /** Cargador: la sesión llega de SQLite y el formulario se monta con sus datos ya disponibles. */
 export function WorkoutSessionScreen() {
+  const { t } = useI18n();
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = useWorkoutSession(id);
 
   if (query.isPending) return <StateView kind="loading" />;
-  if (query.isError) return <StateView kind="error" message="No se pudo cargar el entreno." onRetry={query.refetch} />;
-  if (!query.data) return <StateView kind="empty" message="Este entreno ya no existe." />;
+  if (query.isError) return <StateView kind="error" message={t('workout.error.load')} onRetry={query.refetch} />;
+  if (!query.data) return <StateView kind="empty" message={t('workout.gone')} />;
   return <SessionEditor session={query.data.session} sets={query.data.sets} />;
 }
 
 function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWithExercise[] }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t, int, day, exerciseName } = useI18n();
   const today = toDateKey(new Date());
   const [name, setName] = useState(session.name);
   const pendingIds = usePendingExercises(session.id);
@@ -70,13 +73,13 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
   const previous = usePreviousPerformance(session.id, exerciseIds);
   const prIds = useMemo(() => personalRecordSetIds(sets, previous.records), [sets, previous.records]);
   const summary = summarizeSession(sets);
-  const derivedName = sessionTitleFromGroups(sets.map((s) => s.muscleGroup)) ?? 'Entreno';
+  const derivedName = sessionDisplayName({ name: '', muscleGroups: sets.map((s) => s.muscleGroup) }, t);
 
   const exerciseInfo = (exerciseId: string) => {
     const fromSet = sets.find((s) => s.exerciseId === exerciseId);
-    if (fromSet) return { name: fromSet.exerciseName, muscleGroup: fromSet.muscleGroup };
+    if (fromSet) return { name: exerciseName(exerciseId, fromSet.exerciseName), muscleGroup: fromSet.muscleGroup };
     const ex = exercises.data?.find((e) => e.id === exerciseId);
-    return ex ? { name: ex.name, muscleGroup: ex.muscleGroup } : undefined;
+    return ex ? { name: exerciseName(ex.id, ex.name), muscleGroup: ex.muscleGroup } : undefined;
   };
 
   const commitName = () => {
@@ -86,7 +89,7 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
 
   const onFinish = () => {
     if (sets.length === 0) {
-      Alert.alert('Entreno vacío', 'Añade al menos una serie antes de terminar, o elimina el entreno.');
+      Alert.alert(t('workout.emptyTitle'), t('workout.emptyBody'));
       return;
     }
     const finalName = name.trim() || derivedName;
@@ -95,23 +98,23 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
       {
         onSuccess: () => {
           clearDraft(session.id);
-          const prs = prIds.size > 0 ? `\n🏆 ${prIds.size} ${prIds.size === 1 ? 'récord personal' : 'récords personales'}` : '';
+          const prs = prIds.size > 0 ? `\n🏆 ${t('workout.records', { n: prIds.size })}` : '';
           Alert.alert(
-            '¡Entreno completado!',
-            `${summary.exercises} ${summary.exercises === 1 ? 'ejercicio' : 'ejercicios'} · ${summary.sets} series · ${fmt(summary.volumeKg)} kg${prs}\n\nHábito «Entreno completado» marcado.`,
+            t('workout.doneTitle'),
+            `${t('workout.nExercises', { n: summary.exercises })} · ${t('workout.nSets', { n: summary.sets })} · ${int(summary.volumeKg)} kg${prs}\n\n${t('workout.habitMarked')}`,
           );
           router.back();
         },
-        onError: () => Alert.alert('No se pudo guardar', 'Inténtalo de nuevo.'),
+        onError: () => Alert.alert(t('common.saveError'), t('common.tryAgain')),
       },
     );
   };
 
   const onDelete = () =>
-    Alert.alert('¿Eliminar entreno?', 'Se borrarán todas sus series. No se puede deshacer.', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(t('workout.deleteTitle'), t('workout.deleteBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Eliminar',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: () =>
           remove.mutate(session.id, {
@@ -124,12 +127,14 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
     ]);
 
   const finishedInfo = session.completed
-    ? `Completado${session.finishedAt ? ` a las ${timeOf(session.finishedAt)}` : ''}`
-    : `En curso desde las ${timeOf(session.startedAt)}`;
+    ? session.finishedAt
+      ? t('workout.completedAt', { time: timeOf(session.finishedAt) })
+      : t('workout.completed')
+    : t('workout.since', { time: timeOf(session.startedAt) });
 
   return (
     <>
-      <Stack.Screen options={{ title: session.completed ? 'Entreno' : 'Entreno en curso' }} />
+      <Stack.Screen options={{ title: t(session.completed ? 'nav.workout' : 'workout.inProgress') }} />
       <ScrollView
         style={styles.screen}
         contentContainerStyle={styles.content}
@@ -145,15 +150,15 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
             placeholderTextColor={colors.muted}
             style={styles.nameInput}
             maxLength={40}
-            accessibilityLabel="Nombre del entreno"
+            accessibilityLabel={t('workout.name')}
           />
           <Text style={styles.muted}>
-            {formatDayLabel(session.date, today)} · {finishedInfo}
+            {day(session.date, today)} · {finishedInfo}
           </Text>
           <View style={styles.stats}>
-            <Stat value={summary.exercises} label="ejercicios" />
-            <Stat value={summary.sets} label="series" />
-            <Stat value={fmt(summary.volumeKg)} label="kg volumen" />
+            <Stat value={summary.exercises} label={t('workout.exercises')} />
+            <Stat value={summary.sets} label={t('workout.sets')} />
+            <Stat value={int(summary.volumeKg)} label={t('workout.volumeKg')} />
           </View>
         </View>
 
@@ -161,7 +166,7 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
           <StateView
             kind="empty"
             compact
-            message="Añade tu primer ejercicio. Verás lo que hiciste la última vez y se precargará el peso."
+            message={t('workout.addFirst')}
           />
         ) : null}
 
@@ -196,7 +201,7 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
           accessibilityRole="button"
         >
           <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
-          <Text style={styles.addExerciseText}>Añadir ejercicio</Text>
+          <Text style={styles.addExerciseText}>{t('nav.exercisePicker')}</Text>
         </Pressable>
 
         {!session.completed ? (
@@ -206,13 +211,13 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
             style={({ pressed }) => [styles.finish, (pressed || finish.isPending) && styles.pressed]}
             accessibilityRole="button"
           >
-            <Ionicons name="checkmark-done" size={20} color={colors.bg} />
-            <Text style={styles.finishText}>Terminar entreno</Text>
+            <Ionicons name="checkmark-done" size={20} color={colors.onPrimary} />
+            <Text style={styles.finishText}>{t('workout.finish')}</Text>
           </Pressable>
         ) : null}
 
         <Pressable onPress={onDelete} style={styles.delete} accessibilityRole="button">
-          <Text style={styles.deleteText}>Eliminar entreno</Text>
+          <Text style={styles.deleteText}>{t('workout.delete')}</Text>
         </Pressable>
       </ScrollView>
     </>
@@ -220,6 +225,7 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
 }
 
 function Stat({ value, label }: { value: number | string; label: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.stat}>
       <Text style={styles.statValue}>{value}</Text>
@@ -228,7 +234,7 @@ function Stat({ value, label }: { value: number | string; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing(4), gap: spacing(4), paddingBottom: spacing(16) },
   headerCard: {
@@ -266,8 +272,8 @@ const styles = StyleSheet.create({
     borderRadius: radius,
     paddingVertical: spacing(4),
   },
-  finishText: { color: colors.bg, fontWeight: '700', fontSize: 16 },
+  finishText: { color: colors.onPrimary, fontWeight: '700', fontSize: 16 },
   pressed: { opacity: 0.7 },
   delete: { alignItems: 'center', paddingVertical: spacing(2) },
   deleteText: { color: colors.danger, fontWeight: '600' },
-});
+}));

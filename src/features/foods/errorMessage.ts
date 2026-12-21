@@ -1,18 +1,19 @@
 import { NetworkError } from '@/data/api/http';
+import type { I18n } from '@/i18n/i18n';
 
 /** Traduce errores técnicos a mensajes para el usuario. */
-export function foodErrorMessage(error: unknown): string {
-  if (!(error instanceof NetworkError)) return 'Algo salió mal al buscar. Inténtalo de nuevo.';
+export function foodErrorMessage(error: unknown, t: I18n['t']): string {
+  if (!(error instanceof NetworkError)) return t('foodError.unknown');
   switch (error.kind) {
     case 'offline':
-      return 'Sin conexión y sin resultados guardados para esta búsqueda.';
+      return t('foodError.offline');
     case 'timeout':
-      return 'El servicio de alimentos tarda demasiado en responder.';
+      return t('foodError.timeout');
     case 'parse':
-      return 'El servicio de alimentos devolvió una respuesta inesperada.';
+      return t('foodError.parse');
     case 'http':
-      if (error.status === 429) return 'Demasiadas búsquedas seguidas. Espera un minuto y vuelve a intentarlo.';
-      if ((error.status ?? 0) >= 500) return 'El servicio de alimentos no está disponible ahora mismo.';
-      return `No se pudo completar la búsqueda (error ${error.status}).`;
+      if (error.status === 429) return t('foodError.rateLimit');
+      if ((error.status ?? 0) >= 500) return t('foodError.unavailable');
+      return t('foodError.http', { status: String(error.status) });
   }
 }

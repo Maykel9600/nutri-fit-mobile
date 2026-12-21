@@ -1,31 +1,49 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect } from 'react';
 
-import { colors } from '@/ui/theme';
+import { useI18n } from '@/i18n/useI18n';
+import { useTheme } from '@/ui/theme';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 5 * 60_000 } },
 });
 
-const header = {
-  headerShown: true,
-  headerStyle: { backgroundColor: colors.card },
-  headerTintColor: colors.text,
-} as const;
-
 export default function RootLayout() {
+  const { colors, scheme } = useTheme();
+  const { t } = useI18n();
+
+  // Fondo de la ventana nativa: sin destellos blancos al navegar o abrir el teclado en oscuro.
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(colors.bg);
+  }, [colors.bg]);
+
+  const header = {
+    headerShown: true,
+    headerStyle: { backgroundColor: colors.card },
+    headerTintColor: colors.text,
+  } as const;
+
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style="light" />
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-        <Stack.Screen name="food-search" options={{ ...header, title: 'Buscar alimento' }} />
-        <Stack.Screen name="add-food" options={{ ...header, title: 'Cantidad' }} />
-        <Stack.Screen name="scan" options={{ ...header, title: 'Escanear código' }} />
-        <Stack.Screen name="supplements" options={{ ...header, title: 'Suplementación' }} />
-        <Stack.Screen name="workout/[id]" options={{ ...header, title: 'Entreno' }} />
-        <Stack.Screen name="weekly" options={{ ...header, title: 'Resumen semanal' }} />
-        <Stack.Screen name="exercise-picker" options={{ ...header, title: 'Añadir ejercicio', presentation: 'modal' }} />
+        <Stack.Screen name="food-search" options={{ ...header, title: t('nav.foodSearch') }} />
+        <Stack.Screen name="add-food" options={{ ...header, title: t('nav.amount') }} />
+        <Stack.Screen name="custom-food" options={{ ...header, title: t('nav.customFood') }} />
+        <Stack.Screen name="recipe" options={{ ...header, title: t('nav.recipe') }} />
+        <Stack.Screen name="log-recipe" options={{ ...header, title: t('nav.logRecipe') }} />
+        <Stack.Screen name="scan" options={{ ...header, title: t('nav.scan') }} />
+        <Stack.Screen name="supplements" options={{ ...header, title: t('nav.supplements') }} />
+        <Stack.Screen name="workout/[id]" options={{ ...header, title: t('nav.workout') }} />
+        <Stack.Screen name="weekly" options={{ ...header, title: t('nav.weekly') }} />
+        <Stack.Screen name="settings" options={{ ...header, title: t('nav.settings') }} />
+        <Stack.Screen
+          name="exercise-picker"
+          options={{ ...header, title: t('nav.exercisePicker'), presentation: 'modal' }}
+        />
       </Stack>
     </QueryClientProvider>
   );

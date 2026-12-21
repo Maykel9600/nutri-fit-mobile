@@ -1,10 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { formatDayLabel, fromDateKey } from '@/domain/diary/dates';
 import {
   clampQuantity,
   dayStatus,
@@ -16,24 +15,23 @@ import {
   quantityRule,
   type ValuesByDate,
 } from '@/domain/habits/habits';
+import { parseDecimal } from '@/domain/numbers';
+import { useI18n } from '@/i18n/useI18n';
 import { StateView } from '@/ui/components/StateView';
-import { capitalizeFirst } from '@/lib/text';
-import { colors, radius, spacing } from '@/ui/theme';
+import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 import { useHabitsData, useSetHabitValue } from './habitQueries';
 
-const WEEKDAY_INITIALS = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
-const fmt = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 export function HabitsScreen() {
+  const styles = useStyles();
+  const { t, day } = useI18n();
   const data = useHabitsData();
   const [selected, setSelected] = useState<string | null>(null);
   const setValue = useSetHabitValue();
 
   if (data.isPending) return <StateView kind="loading" />;
   if (data.isError) {
-    return <StateView kind="error" message="No se pudieron leer tus hábitos." onRetry={() => void data.refetch()} />;
+    return <StateView kind="error" message={t('habits.loadError')} onRetry={() => void data.refetch()} />;
   }
 
   const date = selected ?? data.today;
@@ -45,7 +43,7 @@ export function HabitsScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title} accessibilityRole="header">
-          Hábitos
+          {t('nav.habits')}
         </Text>
 
         <StreakCard
@@ -59,13 +57,14 @@ export function HabitsScreen() {
         />
 
         <View style={styles.dayHeader}>
-          <Text style={styles.dayLabel}>{capitalizeFirst(formatDayLabel(date, data.today))}</Text>
+          <Text style={styles.dayLabel}>{day(date, data.today)}</Text>
           <Text style={[styles.dayCount, status.completed && styles.ok]} accessibilityLiveRegion="polite">
-            {status.done}/{status.total} hechos{status.completed ? ' · día cumplido ✓' : ''}
+            {t('habits.done', { done: status.done, total: status.total })}
+            {status.completed ? ` · ${t('habits.dayDone')}` : ''}
           </Text>
         </View>
 
-        {setValue.isError ? <Text style={styles.error}>No se pudo guardar el último cambio.</Text> : null}
+        {setValue.isError ? <Text style={styles.error}>{t('habits.saveError')}</Text> : null}
 
         {data.habits.map((h) =>
           h.kind === 'boolean' ? (
@@ -102,14 +101,17 @@ interface StreakCardProps {
 }
 
 function StreakCard({ streak, best, habits, byDate, today, selected, onSelect }: StreakCardProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t, day, dayInitial } = useI18n();
   const required = Math.ceil(habits.length * DAY_GOAL_RATIO);
   return (
     <View style={styles.card}>
-      <View style={styles.streakRow} accessible accessibilityLabel={`Racha actual: ${plural(streak, 'día', 'días')}`}>
+      <View style={styles.streakRow} accessible accessibilityLabel={`${t('habits.currentStreak')}: ${t('common.nDays', { n: streak })}`}>
         <Ionicons name="flame" size={36} color={streak > 0 ? colors.warning : colors.border} />
         <View style={styles.flex}>
-          <Text style={styles.streak}>{plural(streak, 'día', 'días')}</Text>
-          <Text style={styles.muted}>Racha actual · mejor: {plural(best, 'día', 'días')}</Text>
+          <Text style={styles.streak}>{t('common.nDays', { n: streak })}</Text>
+          <Text style={styles.muted}>{t('habits.currentStreak')} · {t('habits.best', { n: best })}</Text>
         </View>
       </View>
 
@@ -124,10 +126,10 @@ function StreakCard({ streak, best, habits, byDate, today, selected, onSelect }:
               style={styles.dayCell}
               accessibilityRole="tab"
               accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={`${formatDayLabel(d, today)}: ${s.done} de ${s.total}`}
+              accessibilityLabel={`${day(d, today)}: ${s.done}/${s.total}`}
             >
               <Text style={[styles.weekday, isSelected && styles.weekdaySelected]}>
-                {WEEKDAY_INITIALS[fromDateKey(d).getDay()]}
+                {dayInitial(d)}
               </Text>
               <View
                 style={[
@@ -137,7 +139,7 @@ function StreakCard({ streak, best, habits, byDate, today, selected, onSelect }:
                 ]}
               >
                 {s.completed ? (
-                  <Ionicons name="checkmark" size={16} color={colors.bg} />
+                  <Ionicons name="checkmark" size={16} color={colors.onPrimary} />
                 ) : (
                   <Text style={styles.dotText}>{s.done || ''}</Text>
                 )}
@@ -147,17 +149,19 @@ function StreakCard({ streak, best, habits, byDate, today, selected, onSelect }:
         })}
       </View>
       <Text style={styles.rule}>
-        Un día cuenta para la racha si cumples al menos {required} de {habits.length} hábitos. Toca un día para
-        editarlo.
+        {t('habits.rule', { required, total: habits.length })}
       </Text>
     </View>
   );
 }
 
 function StreakBadge({ streak }: { streak: number }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t } = useI18n();
   if (streak < 2) return null;
   return (
-    <View style={styles.badge} accessibilityLabel={`${streak} días seguidos`}>
+    <View style={styles.badge} accessibilityLabel={t('habits.inARow', { n: streak })}>
       <Ionicons name="flame" size={12} color={colors.warning} />
       <Text style={styles.badgeText}>{streak}</Text>
     </View>
@@ -172,6 +176,9 @@ interface HabitProps<T> {
 }
 
 function BooleanHabit({ habit, value, streak, onChange }: HabitProps<number | undefined>) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t, habitLabel } = useI18n();
   const done = isHabitDone(habit, value);
   return (
     <View style={[styles.card, styles.habitRow]}>
@@ -180,14 +187,14 @@ function BooleanHabit({ habit, value, streak, onChange }: HabitProps<number | un
         style={styles.checkArea}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: done }}
-        accessibilityLabel={habit.label}
+        accessibilityLabel={habitLabel(habit)}
       >
         <Ionicons
           name={done ? 'checkmark-circle' : 'ellipse-outline'}
           size={30}
           color={done ? colors.primary : colors.muted}
         />
-        <Text style={[styles.habitLabel, done && styles.habitDone]}>{habit.label}</Text>
+        <Text style={[styles.habitLabel, done && styles.habitDone]}>{habitLabel(habit)}</Text>
         <StreakBadge streak={streak} />
       </Pressable>
       {habit.id === 'creatine' ? (
@@ -195,9 +202,9 @@ function BooleanHabit({ habit, value, streak, onChange }: HabitProps<number | un
           onPress={() => router.push('/supplements')}
           hitSlop={10}
           accessibilityRole="link"
-          accessibilityLabel="Ver pauta de suplementación"
+          accessibilityLabel={t('habits.guideA11y')}
         >
-          <Text style={styles.link}>Ver pauta</Text>
+          <Text style={styles.link}>{t('habits.guide')}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -205,7 +212,11 @@ function BooleanHabit({ habit, value, streak, onChange }: HabitProps<number | un
 }
 
 function QuantityHabit({ habit, value, streak, onChange }: HabitProps<number>) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t, habitLabel, habitUnit } = useI18n();
   const { step } = quantityRule(habit.id);
+  const unit = habitUnit(habit);
   const target = habit.dailyTarget ?? 0;
   const done = isHabitDone(habit, value);
   const ratio = target > 0 ? Math.min(1, value / target) : 0;
@@ -219,10 +230,10 @@ function QuantityHabit({ habit, value, streak, onChange }: HabitProps<number>) {
           size={22}
           color={done ? colors.primary : colors.muted}
         />
-        <Text style={styles.habitLabel}>{habit.label}</Text>
+        <Text style={styles.habitLabel}>{habitLabel(habit)}</Text>
         <StreakBadge streak={streak} />
         <Text style={styles.target}>
-          objetivo {fmt(target)} {habit.unit}
+          {t('habits.target', { n: target, unit })}
         </Text>
       </View>
 
@@ -231,10 +242,10 @@ function QuantityHabit({ habit, value, streak, onChange }: HabitProps<number>) {
       </View>
 
       <View style={styles.stepper}>
-        <StepButton icon="remove" label={`Quitar ${fmt(step)} ${habit.unit}`} onPress={() => change(value - step)} disabled={value <= 0} />
+        <StepButton icon="remove" label={t('habits.remove', { n: step, unit })} onPress={() => change(value - step)} disabled={value <= 0} />
         {/* key: si el valor cambia desde fuera (botones), el campo se reinicia con el nuevo valor */}
-        <QuantityInput key={value} value={value} unit={habit.unit} label={habit.label} onCommit={change} />
-        <StepButton icon="add" label={`Añadir ${fmt(step)} ${habit.unit}`} onPress={() => change(value + step)} />
+        <QuantityInput key={value} value={value} unit={unit} label={habitLabel(habit)} onCommit={change} />
+        <StepButton icon="add" label={t('habits.add', { n: step, unit })} onPress={() => change(value + step)} />
       </View>
     </View>
   );
@@ -247,14 +258,17 @@ function QuantityInput({
   onCommit,
 }: {
   value: number;
-  unit?: string;
+  unit: string;
   label: string;
   onCommit: (v: number) => void;
 }) {
-  const [text, setText] = useState(value ? fmt(value).replace(/\./g, '') : '');
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t, input, decimal } = useI18n();
+  const [text, setText] = useState(value ? input(value) : '');
   const commit = () => {
-    const parsed = Number(text.replace(/\./g, '').replace(',', '.'));
-    if (!Number.isNaN(parsed) && parsed !== value) onCommit(parsed);
+    const parsed = text.trim() ? parseDecimal(text, decimal) : 0;
+    if (parsed !== null && parsed !== value) onCommit(parsed);
   };
   return (
     <View style={styles.inputBox}>
@@ -268,7 +282,7 @@ function QuantityInput({
         placeholderTextColor={colors.muted}
         style={styles.input}
         selectTextOnFocus
-        accessibilityLabel={`${label} en ${unit ?? 'unidades'}`}
+        accessibilityLabel={t('habits.inUnit', { label, unit })}
       />
       <Text style={styles.unit}>{unit}</Text>
     </View>
@@ -286,6 +300,8 @@ function StepButton({
   onPress: () => void;
   disabled?: boolean;
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <Pressable
       onPress={onPress}
@@ -299,7 +315,7 @@ function StepButton({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing(4), gap: spacing(3), paddingBottom: spacing(12) },
   title: { color: colors.text, fontSize: 28, fontWeight: '700' },
@@ -350,7 +366,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing(1.5),
     paddingVertical: 2,
     borderRadius: 999,
-    backgroundColor: '#2A2414',
+    backgroundColor: colors.warningSoft,
   },
   badgeText: { color: colors.warning, fontSize: 12, fontWeight: '700' },
   quantityHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing(2) },
@@ -381,4 +397,4 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, color: colors.text, fontSize: 18, fontWeight: '600', paddingVertical: spacing(2), textAlign: 'center' },
   unit: { color: colors.muted },
-});
+}));

@@ -5,7 +5,6 @@ import {
   FlatList,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -13,14 +12,15 @@ import {
 
 import {
   MUSCLE_GROUPS,
-  muscleLabel,
   normalizeExerciseName,
   validateExerciseName,
   type Exercise,
   type MuscleGroup,
 } from "@/domain/workouts/workouts";
+import { foldText as fold } from "@/domain/foods/customFood";
+import { useI18n } from '@/i18n/useI18n';
 import { StateView } from "@/ui/components/StateView";
-import { colors, radius, spacing } from "@/ui/theme";
+import { createStyles, radius, spacing, useTheme } from "@/ui/theme";
 
 import { usePendingExercises, useWorkoutDraft } from "./useWorkoutDraft";
 import {
@@ -29,16 +29,20 @@ import {
   useWorkoutSession,
 } from "./workoutQueries";
 
-/** Quita tildes para que "biceps" encuentre "Curl de bíceps". */
-const fold = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-
 export function ExercisePickerScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t, m, exerciseName } = useI18n();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
-  const exercises = useExercises();
+  const catalog = useExercises();
+  // Nombres del catálogo en el idioma actual: se busca, ordena y comparan duplicados sobre lo que se ve.
+  const exercises = useMemo(
+    () =>
+      (catalog.data ?? [])
+        .map((e) => ({ ...e, name: exerciseName(e.id, e.name) }))
+        .sort((a, b) => fold(a.name).localeCompare(fold(b.name))),
+    [catalog.data, exerciseName],
+  );
   const session = useWorkoutSession(sessionId);
   const pending = usePendingExercises(sessionId);
   const addPending = useWorkoutDraft((s) => s.add);
@@ -60,12 +64,12 @@ export function ExercisePickerScreen() {
 
   const filtered = useMemo(() => {
     const q = fold(query.trim());
-    return (exercises.data ?? []).filter(
+    return exercises.filter(
       (e) =>
         (group === "all" || e.muscleGroup === group) &&
         (!q || fold(e.name).includes(q)),
     );
-  }, [exercises.data, query, group]);
+  }, [exercises, query, group]);
 
   const pick = (exercise: Exercise) => {
     addPending(sessionId, exercise.id);
@@ -73,52 +77,52 @@ export function ExercisePickerScreen() {
   };
 
   const trimmed = normalizeExerciseName(query);
-  const exactMatch = (exercises.data ?? []).some(
+  const exactMatch = exercises.some(
     (e) => fold(e.name) === fold(trimmed),
   );
   const canOfferCreate = trimmed.length >= 3 && !exactMatch;
 
   const onCreate = () => {
-    const error = validateExerciseName(query, exercises.data ?? []);
-    if (error) return setCreateError(error);
+    const error = validateExerciseName(query, [...exercises, ...(catalog.data ?? [])]);
+    if (error) return setCreateError(m(error));
     const muscleGroup = newGroup ?? (group === "all" ? undefined : group);
-    if (!muscleGroup) return setCreateError("Elige el grupo muscular");
+    if (!muscleGroup) return setCreateError(t('workout.error.group'));
     setCreateError(undefined);
     create.mutate(
       { name: trimmed, muscleGroup },
       {
         onSuccess: pick,
-        onError: () => setCreateError("No se pudo crear el ejercicio"),
+        onError: () => setCreateError(t('workout.error.create')),
       },
     );
   };
 
-  if (exercises.isPending) return <StateView kind="loading" />;
-  if (exercises.isError) {
+  if (catalog.isPending) return <StateView kind="loading" />;
+  if (catalog.isError) {
     return (
       <StateView
         kind="error"
-        message="No se pudo cargar el catálogo."
-        onRetry={exercises.refetch}
+        message={t('workout.error.catalog')}
+        onRetry={catalog.refetch}
       />
     );
   }
 
   const createBox = canOfferCreate ? (
     <View style={styles.createCard}>
-      <Text style={styles.createTitle}>Crear «{trimmed}»</Text>
-      <Text style={styles.muted}>Grupo muscular</Text>
+      <Text style={styles.createTitle}>{t('workout.createName', { name: trimmed })}</Text>
+      <Text style={styles.muted}>{t('workout.muscleGroup')}</Text>
       <View style={styles.chipsWrap}>
         {MUSCLE_GROUPS.map((g) => {
           const selected =
-            (newGroup ?? (group === "all" ? undefined : group)) === g.value;
+            (newGroup ?? (group === "all" ? undefined : group)) === g;
           return (
             <Chip
-              key={g.value}
-              label={g.label}
+              key={g}
+              label={t(`muscle.${g}`)}
               selected={selected}
               onPress={() => {
-                setNewGroup(g.value);
+                setNewGroup(g);
                 setCreateError(undefined);
               }}
             />
@@ -139,7 +143,7 @@ export function ExercisePickerScreen() {
         ]}
         accessibilityRole="button"
       >
-        <Text style={styles.createButtonText}>Crear y añadir</Text>
+        <Text style={styles.createButtonText}>{t('workout.createAdd')}</Text>
       </Pressable>
     </View>
   ) : undefined;
@@ -151,22 +155,22 @@ export function ExercisePickerScreen() {
           <Ionicons name="search" size={18} color={colors.muted} />
           <TextInput
             value={query}
-            onChangeText={(t) => {
-              setQuery(t);
+            onChangeText={(text) => {
+              setQuery(text);
               setCreateError(undefined);
             }}
-            placeholder="Buscar o crear ejercicio"
+            placeholder={t('workout.searchPlaceholder')}
             placeholderTextColor={colors.muted}
             style={styles.searchInput}
             autoFocus
             autoCorrect={false}
-            accessibilityLabel="Buscar ejercicio"
+            accessibilityLabel={t('workout.search')}
           />
           {query ? (
             <Pressable
               onPress={() => setQuery("")}
               hitSlop={10}
-              accessibilityLabel="Borrar búsqueda"
+              accessibilityLabel={t('search.clear')}
             >
               <Ionicons name="close-circle" size={18} color={colors.muted} />
             </Pressable>
@@ -179,16 +183,16 @@ export function ExercisePickerScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <Chip
-            label="Todos"
+            label={t('common.all')}
             selected={group === "all"}
             onPress={() => setGroup("all")}
           />
           {MUSCLE_GROUPS.map((g) => (
             <Chip
-              key={g.value}
-              label={g.label}
-              selected={group === g.value}
-              onPress={() => setGroup(g.value)}
+              key={g}
+              label={t(`muscle.${g}`)}
+              selected={group === g}
+              onPress={() => setGroup(g)}
             />
           ))}
         </ScrollView>
@@ -205,7 +209,7 @@ export function ExercisePickerScreen() {
             <StateView
               kind="empty"
               compact
-              message="Ningún ejercicio coincide."
+              message={t('workout.noMatch')}
             />
           )
         }
@@ -218,14 +222,14 @@ export function ExercisePickerScreen() {
               accessibilityRole="button"
               accessibilityState={{ selected: added }}
               accessibilityHint={
-                added ? "Ya está en el entreno" : "Añadir al entreno"
+                t(added ? 'workout.alreadyIn' : 'workout.addToWorkout')
               }
             >
               <View style={styles.flex}>
                 <Text style={styles.rowTitle}>{item.name}</Text>
                 <Text style={styles.muted}>
-                  {muscleLabel(item.muscleGroup)}
-                  {item.isCustom ? " · personalizado" : ""}
+                  {t(`muscle.${item.muscleGroup}`)}
+                  {item.isCustom ? ` · ${t('workout.custom')}` : ""}
                 </Text>
               </View>
               <Ionicons
@@ -250,6 +254,7 @@ function Chip({
   selected: boolean;
   onPress: () => void;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -264,7 +269,7 @@ function Chip({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   top: { padding: spacing(4), paddingBottom: spacing(2), gap: spacing(3) },
   search: {
@@ -335,6 +340,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing(3),
     alignItems: "center",
   },
-  createButtonText: { color: colors.bg, fontWeight: "700" },
+  createButtonText: { color: colors.onPrimary, fontWeight: "700" },
   error: { color: colors.danger, fontSize: 12 },
-});
+}));

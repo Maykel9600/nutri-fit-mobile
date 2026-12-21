@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { NetworkError } from '@/data/api/http';
 import { type DataOrigin, foodRepository, type SearchResult } from '@/data/repositories/foodRepository';
 import { isBarcode, isSearchable, normalizeQuery } from '@/domain/foods/query';
-import type { StoredFood } from '@/domain/foods/types';
+import type { Food, StoredFood } from '@/domain/foods/types';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 
 export const SEARCH_DEBOUNCE_MS = 400;
@@ -13,6 +13,7 @@ export const foodKeys = {
   all: ['foods'] as const,
   search: (query: string) => ['foods', 'search', foodRepository.source, query] as const,
   favorites: ['foods', 'favorites'] as const,
+  custom: ['foods', 'custom'] as const,
   recentQueries: ['foods', 'recent-queries', foodRepository.source] as const,
 };
 
@@ -94,4 +95,28 @@ export function useToggleFavorite() {
     mutationFn: ({ id, favorite }: { id: string; favorite: boolean }) => foodRepository.setFavorite(id, favorite),
     onSettled: () => queryClient.invalidateQueries({ queryKey: foodKeys.all }),
   });
+}
+
+export function useCustomFoods() {
+  return useQuery({ queryKey: foodKeys.custom, queryFn: () => foodRepository.listCustom() });
+}
+
+/** Un alimento propio aparece en el buscador, en favoritos y dentro de las recetas: se refresca todo. */
+function useInvalidateFoods() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: foodKeys.all }),
+      queryClient.invalidateQueries({ queryKey: ['recipes'] }),
+    ]);
+}
+
+export function useSaveCustomFood() {
+  const invalidate = useInvalidateFoods();
+  return useMutation({ mutationFn: (food: Food) => foodRepository.saveCustom(food), onSuccess: invalidate });
+}
+
+export function useArchiveCustomFood() {
+  const invalidate = useInvalidateFoods();
+  return useMutation({ mutationFn: (id: string) => foodRepository.archiveCustom(id), onSuccess: invalidate });
 }

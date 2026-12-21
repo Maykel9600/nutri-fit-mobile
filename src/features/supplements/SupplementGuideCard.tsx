@@ -1,28 +1,31 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import type { SupplementGuide } from '@/domain/supplements/supplements';
-import { colors, radius, spacing } from '@/ui/theme';
+import { useI18n } from '@/i18n/useI18n';
+import { createStyles, radius, spacing } from '@/ui/theme';
 
-export function SupplementGuideCard({ guide, title = 'Suplementación orientativa' }: { guide: SupplementGuide; title?: string }) {
+export function SupplementGuideCard({ guide, title }: { guide: SupplementGuide; title?: string }) {
+  const styles = useStyles();
+  const { t, m } = useI18n();
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.title}>{title ?? t('supp.title')}</Text>
       <Text style={styles.disclaimer} accessibilityRole="alert">
-        ℹ️ {guide.disclaimer}
+        ℹ️ {m(guide.disclaimer)}
       </Text>
-      {guide.notice ? <Text style={styles.notice}>{guide.notice}</Text> : null}
+      {guide.notice ? <Text style={styles.notice}>{m(guide.notice)}</Text> : null}
       {guide.items.map((s) => (
         <View key={s.id} style={styles.item}>
           <View style={styles.nameRow}>
-            <Text style={styles.name}>{s.name}</Text>
-            <Text style={[styles.evidence, s.evidence === 'alta' && styles.evidenceHigh]}>Evidencia {s.evidence}</Text>
+            <Text style={styles.name}>{m(s.name)}</Text>
+            <Text style={[styles.evidence, s.evidence === 'high' && styles.evidenceHigh]}>{t(`supp.evidence.${s.evidence}`)}</Text>
           </View>
-          <Text style={styles.dose}>{s.dose}</Text>
-          <Text style={styles.text}>🕒 {s.timing}</Text>
-          <Text style={styles.text}>{s.rationale}</Text>
+          <Text style={styles.dose}>{m(s.dose)}</Text>
+          <Text style={styles.text}>🕒 {m(s.timing)}</Text>
+          <Text style={styles.text}>{m(s.rationale)}</Text>
           {s.cautions.map((c) => (
-            <Text key={c} style={styles.caution}>
-              • {c}
+            <Text key={c.key} style={styles.caution}>
+              • {m(c)}
             </Text>
           ))}
         </View>
@@ -31,7 +34,7 @@ export function SupplementGuideCard({ guide, title = 'Suplementación orientativ
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   card: {
     backgroundColor: colors.card,
     borderRadius: radius,
@@ -51,4 +54,4 @@ const styles = StyleSheet.create({
   dose: { color: colors.primary, fontWeight: '600' },
   text: { color: colors.muted, fontSize: 13 },
   caution: { color: colors.muted, fontSize: 12 },
-});
+}));

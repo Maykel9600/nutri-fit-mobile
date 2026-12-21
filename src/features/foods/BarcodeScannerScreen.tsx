@@ -7,8 +7,9 @@ import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'r
 import { foodRepository } from '@/data/repositories/foodRepository';
 import { useDiaryTarget } from '@/features/diary/diaryParams';
 import { isBarcode } from '@/domain/foods/query';
+import { useI18n } from '@/i18n/useI18n';
 import { StateView } from '@/ui/components/StateView';
-import { colors, radius, spacing } from '@/ui/theme';
+import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 import { foodErrorMessage } from './errorMessage';
 
@@ -22,6 +23,9 @@ type Lookup =
   | { status: 'error'; code: string; message: string };
 
 export function BarcodeScannerScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t } = useI18n();
   const [permission, requestPermission] = useCameraPermissions();
 
   if (!permission) return <StateView kind="loading" />;
@@ -29,16 +33,16 @@ export function BarcodeScannerScreen() {
     return (
       <View style={styles.center}>
         <Ionicons name="camera-outline" size={48} color={colors.muted} />
-        <Text style={styles.title}>Permiso de cámara</Text>
+        <Text style={styles.title}>{t('scan.permissionTitle')}</Text>
         <Text style={styles.body}>
-          Usamos la cámara solo para leer el código de barras de los productos. No se guardan fotos.
+          {t('scan.permissionBody')}
         </Text>
         {permission.canAskAgain ? (
-          <PrimaryButton label="Permitir cámara" onPress={() => void requestPermission()} />
+          <PrimaryButton label={t('scan.allow')} onPress={() => void requestPermission()} />
         ) : (
-          <PrimaryButton label="Abrir ajustes" onPress={() => void Linking.openSettings()} />
+          <PrimaryButton label={t('scan.openSettings')} onPress={() => void Linking.openSettings()} />
         )}
-        <SecondaryButton label="Escribir el código a mano" onPress={() => router.back()} />
+        <SecondaryButton label={t('scan.typeCode')} onPress={() => router.back()} />
       </View>
     );
   }
@@ -46,6 +50,9 @@ export function BarcodeScannerScreen() {
 }
 
 function Scanner() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t } = useI18n();
   const target = useDiaryTarget();
   const isFocused = useIsFocused();
   const [torch, setTorch] = useState(false);
@@ -63,7 +70,7 @@ function Scanner() {
       }
       router.replace({ pathname: '/add-food', params: { foodId: food.id, ...target } });
     } catch (e) {
-      setLookup({ status: 'error', code, message: foodErrorMessage(e) });
+      setLookup({ status: 'error', code, message: foodErrorMessage(e, t) });
     }
   };
 
@@ -92,14 +99,14 @@ function Scanner() {
 
       <View style={styles.overlay} pointerEvents="box-none">
         <View style={styles.frame} accessibilityElementsHidden />
-        <Text style={styles.hint}>Apunta al código de barras del envase</Text>
+        <Text style={styles.hint}>{t('scan.hint')}</Text>
         <Pressable
-          onPress={() => setTorch((t) => !t)}
+          onPress={() => setTorch((on) => !on)}
           style={styles.torch}
           accessibilityRole="button"
-          accessibilityLabel={torch ? 'Apagar linterna' : 'Encender linterna'}
+          accessibilityLabel={t(torch ? 'scan.torchOff' : 'scan.torchOn')}
         >
-          <Ionicons name={torch ? 'flashlight' : 'flashlight-outline'} size={24} color={colors.text} />
+          <Ionicons name={torch ? 'flashlight' : 'flashlight-outline'} size={24} color="#FFFFFF" />
         </Pressable>
       </View>
 
@@ -108,24 +115,27 @@ function Scanner() {
           {lookup.status === 'loading' ? (
             <>
               <ActivityIndicator color={colors.primary} />
-              <Text style={styles.body}>Buscando {lookup.code}…</Text>
+              <Text style={styles.body}>{t('scan.searching', { code: lookup.code })}</Text>
             </>
           ) : (
             <>
               <Text style={styles.title}>
-                {lookup.status === 'not-found' ? 'Producto no encontrado' : 'No se pudo buscar'}
+                {t(lookup.status === 'not-found' ? 'scan.notFound' : 'scan.failed')}
               </Text>
               <Text style={styles.body}>
                 {lookup.status === 'not-found'
-                  ? `El código ${lookup.code} no está en ${foodRepository.source === 'off' ? 'Open Food Facts' : 'USDA'}. Prueba a buscarlo por nombre.`
+                  ? t('scan.notFoundBody', {
+                      code: lookup.code,
+                      source: foodRepository.source === 'off' ? 'Open Food Facts' : 'USDA',
+                    })
                   : lookup.message}
               </Text>
               {lookup.status === 'error' ? (
-                <PrimaryButton label="Reintentar" onPress={() => void find(lookup.code)} />
+                <PrimaryButton label={t('common.retry')} onPress={() => void find(lookup.code)} />
               ) : (
-                <PrimaryButton label="Escanear otro" onPress={scanAgain} />
+                <PrimaryButton label={t('scan.another')} onPress={scanAgain} />
               )}
-              <SecondaryButton label="Buscar por nombre" onPress={() => router.back()} />
+              <SecondaryButton label={t('scan.byName')} onPress={() => router.back()} />
             </>
           )}
         </View>
@@ -135,6 +145,7 @@ function Scanner() {
 }
 
 function PrimaryButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <Pressable onPress={onPress} style={styles.primary} accessibilityRole="button">
       <Text style={styles.primaryText}>{label}</Text>
@@ -143,6 +154,7 @@ function PrimaryButton({ label, onPress }: { label: string; onPress: () => void 
 }
 
 function SecondaryButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <Pressable onPress={onPress} style={styles.secondary} accessibilityRole="button">
       <Text style={styles.secondaryText}>{label}</Text>
@@ -150,7 +162,7 @@ function SecondaryButton({ label, onPress }: { label: string; onPress: () => voi
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   screen: { flex: 1, backgroundColor: '#000' },
   center: {
     flex: 1,
@@ -165,7 +177,8 @@ const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: spacing(5) },
   frame: { width: '80%', height: 160, borderWidth: 3, borderColor: colors.primary, borderRadius: radius },
   hint: {
-    color: colors.text,
+    color: '#FFFFFF', // siempre sobre la imagen de la cámara
+
     backgroundColor: 'rgba(0,0,0,0.6)',
     paddingHorizontal: spacing(3),
     paddingVertical: spacing(1.5),
@@ -187,7 +200,7 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
   },
   primary: { backgroundColor: colors.primary, borderRadius: radius, paddingVertical: spacing(3.5), alignItems: 'center', alignSelf: 'stretch' },
-  primaryText: { color: colors.bg, fontWeight: '700', fontSize: 16 },
+  primaryText: { color: colors.onPrimary, fontWeight: '700', fontSize: 16 },
   secondary: { paddingVertical: spacing(3), alignItems: 'center', alignSelf: 'stretch' },
   secondaryText: { color: colors.primary, fontWeight: '600' },
-});
+}));

@@ -3,7 +3,8 @@ import { Tabs } from 'expo-router/js-tabs';
 import type { ComponentProps } from 'react';
 import type { ColorValue } from 'react-native';
 
-import { colors } from '@/ui/theme';
+import { useI18n } from '@/i18n/useI18n';
+import { useTheme } from '@/ui/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -15,20 +16,23 @@ function tabIcon(name: IconName) {
 }
 
 export default function TabsLayout() {
+  const { colors } = useTheme();
+  const { t } = useI18n();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        sceneStyle: { backgroundColor: colors.bg },
         tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border },
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
       }}
     >
-      <Tabs.Screen name="today" options={{ title: 'Hoy', tabBarIcon: tabIcon('today-outline') }} />
-      <Tabs.Screen name="diary" options={{ title: 'Diario', tabBarIcon: tabIcon('restaurant-outline') }} />
-      <Tabs.Screen name="train" options={{ title: 'Entreno', tabBarIcon: tabIcon('barbell-outline') }} />
-      <Tabs.Screen name="habits" options={{ title: 'Hábitos', tabBarIcon: tabIcon('checkbox-outline') }} />
-      <Tabs.Screen name="profile" options={{ title: 'Perfil', tabBarIcon: tabIcon('person-outline') }} />
+      <Tabs.Screen name="today" options={{ title: t('nav.today'), tabBarIcon: tabIcon('today-outline') }} />
+      <Tabs.Screen name="diary" options={{ title: t('nav.diary'), tabBarIcon: tabIcon('restaurant-outline') }} />
+      <Tabs.Screen name="train" options={{ title: t('nav.workout'), tabBarIcon: tabIcon('barbell-outline') }} />
+      <Tabs.Screen name="habits" options={{ title: t('nav.habits'), tabBarIcon: tabIcon('checkbox-outline') }} />
+      <Tabs.Screen name="profile" options={{ title: t('nav.profile'), tabBarIcon: tabIcon('person-outline') }} />
     </Tabs>
   );
 }

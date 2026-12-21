@@ -1,13 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { toDateKey } from '@/domain/diary/dates';
 import { weekStart, type WeeklySummary } from '@/domain/summary/weekly';
 import { suggestMeal, sumNutrients } from '@/domain/diary/diary';
-import { mealLabel } from '@/domain/diary/types';
 import { buildNutritionPlan } from '@/domain/nutrition/calculations';
 import { DailyTotalsCard } from '@/features/diary/DailyTotalsCard';
 import { useDiaryDay } from '@/features/diary/diaryQueries';
@@ -16,10 +15,16 @@ import { useProfileStore } from '@/features/profile/useProfileStore';
 import { sessionDisplayName } from '@/features/workouts/sessionName';
 import { useWeeklySummary } from '@/features/summary/summaryQueries';
 import { useActiveWorkout, useWorkoutHistory } from '@/features/workouts/workoutQueries';
-import { colors, radius, spacing } from '@/ui/theme';
+import type { I18n } from '@/i18n/i18n';
+import { useI18n } from '@/i18n/useI18n';
+import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 /** Progreso del día (nutrición, hábitos y entreno) y acceso al resumen semanal. */
 export default function TodayTab() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const i18n = useI18n();
+  const { t, int } = i18n;
   const date = toDateKey(new Date());
   const day = useDiaryDay(date);
   const profile = useProfileStore((s) => s.profile);
@@ -33,21 +38,21 @@ export default function TodayTab() {
   const history = useWorkoutHistory();
   const todayWorkout = history.data?.find((w) => w.date === date && w.completed);
   const workoutTitle = active.data
-    ? 'Entreno en curso'
+    ? t('workout.inProgress')
     : todayWorkout
-      ? `Entreno hecho: ${sessionDisplayName(todayWorkout)}`
-      : 'Sin entreno hoy';
+      ? t('today.workoutDone', { name: sessionDisplayName(todayWorkout, t) })
+      : t('today.noWorkout');
   const workoutSubtitle = active.data
-    ? 'Toca para continuar'
+    ? t('today.tapToContinue')
     : todayWorkout
-      ? `${todayWorkout.sets} series · ${todayWorkout.volumeKg.toLocaleString('es-ES')} kg`
-      : 'Empieza uno desde Entreno';
+      ? `${t('workout.nSets', { n: todayWorkout.sets })} · ${int(todayWorkout.volumeKg)} kg`
+      : t('today.startWorkout');
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title} accessibilityRole="header">
-          Hoy
+          {t('nav.today')}
         </Text>
         <DailyTotalsCard totals={totals} targets={targets} />
         <Pressable
@@ -55,20 +60,21 @@ export default function TodayTab() {
           style={({ pressed }) => [styles.button, pressed && styles.pressed]}
           accessibilityRole="button"
         >
-          <Text style={styles.buttonText}>Añadir a {mealLabel(meal).toLowerCase()}</Text>
+          <Text style={styles.buttonText}>{t('diary.addTo', { meal: t(`meal.${meal}`).toLowerCase() })}</Text>
         </Pressable>
         <Pressable
           onPress={() => router.navigate('/habits')}
           style={({ pressed }) => [styles.card, pressed && styles.pressed]}
           accessibilityRole="button"
-          accessibilityLabel={`Hábitos: ${habitsToday.done} de ${habitsToday.total} hechos. Racha de ${streak} días`}
+          accessibilityLabel={t('today.a11y.habits', { done: habitsToday.done, total: habitsToday.total, streak })}
         >
           <Ionicons name="flame" size={28} color={streak > 0 ? colors.warning : colors.border} />
           <View style={styles.flex}>
             <Text style={styles.cardTitle}>
-              {habitsToday.done}/{habitsToday.total} hábitos{habitsToday.completed ? ' · día cumplido ✓' : ''}
+              {t('today.habits', { done: habitsToday.done, total: habitsToday.total })}
+              {habitsToday.completed ? ` · ${t('habits.dayDone')}` : ''}
             </Text>
-            <Text style={styles.muted}>Racha: {streak === 1 ? '1 día' : `${streak} días`}</Text>
+            <Text style={styles.muted}>{t('today.streak', { n: streak })}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.muted} />
         </Pressable>
@@ -79,8 +85,8 @@ export default function TodayTab() {
         >
           <Ionicons name="flask-outline" size={26} color={colors.protein} />
           <View style={styles.flex}>
-            <Text style={styles.cardTitle}>Suplementación</Text>
-            <Text style={styles.muted}>Tu pauta orientativa y la creatina de hoy</Text>
+            <Text style={styles.cardTitle}>{t('nav.supplements')}</Text>
+            <Text style={styles.muted}>{t('today.supplements')}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.muted} />
         </Pressable>
@@ -111,8 +117,8 @@ export default function TodayTab() {
         >
           <Ionicons name="stats-chart-outline" size={26} color={colors.primary} />
           <View style={styles.flex}>
-            <Text style={styles.cardTitle}>Resumen semanal</Text>
-            <Text style={styles.muted}>{weeklyLine(weekly.week, weekly.previous)}</Text>
+            <Text style={styles.cardTitle}>{t('nav.weekly')}</Text>
+            <Text style={styles.muted}>{weeklyLine(i18n, weekly.week, weekly.previous)}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.muted} />
         </Pressable>
@@ -121,13 +127,13 @@ export default function TodayTab() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing(4), gap: spacing(4), paddingBottom: spacing(10) },
   title: { color: colors.text, fontSize: 28, fontWeight: '700' },
   button: { backgroundColor: colors.primary, borderRadius: radius, paddingVertical: spacing(4), alignItems: 'center' },
   pressed: { opacity: 0.8 },
-  buttonText: { color: colors.bg, fontWeight: '700', fontSize: 16 },
+  buttonText: { color: colors.onPrimary, fontWeight: '700', fontSize: 16 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -141,20 +147,21 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   cardTitle: { color: colors.text, fontWeight: '600', fontSize: 16 },
   muted: { color: colors.muted, fontSize: 13 },
-});
+}));
 
 /**
  * Línea de la tarjeta semanal. Si la semana acaba de empezar (sin días cerrados ni entrenos),
  * resume la anterior en vez de mostrar ceros.
  */
-function weeklyLine(week?: WeeklySummary, previous?: WeeklySummary): string {
-  if (!week) return 'Tu semana de un vistazo';
+function weeklyLine({ t }: I18n, week?: WeeklySummary, previous?: WeeklySummary): string {
+  if (!week) return t('today.week');
   const fresh = week.loggedDays === 0 && week.workouts === 0 && week.elapsedDays === 0;
   const w = fresh && previous && (previous.loggedDays > 0 || previous.workouts > 0) ? previous : week;
   const parts = [
-    w.loggedDays ? `media ${w.avgKcal.toLocaleString('es-ES')} kcal` : 'sin comidas',
-    `${w.workouts} ${w.workouts === 1 ? 'entreno' : 'entrenos'}`,
+    w.loggedDays ? t('today.avgKcal', { kcal: w.avgKcal }) : t('summary.noMeals'),
+    t('workout.nWorkouts', { n: w.workouts }),
   ];
-  if (w.elapsedDays > 0) parts.push(`hábitos ${w.habitDays}/${w.elapsedDays} días`);
-  return (w === previous ? 'Semana pasada: ' : '') + parts.join(' · ');
+  if (w.elapsedDays > 0) parts.push(t('today.habitDays', { n: w.habitDays, total: w.elapsedDays }));
+  const line = parts.join(' · ');
+  return w === previous ? t('today.lastWeek', { line }) : line;
 }

@@ -2,18 +2,17 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { formatDayLabel } from '@/domain/diary/dates';
 import {
-  formatSet,
-  formatSetsCompact,
-  muscleLabel,
   parseReps,
   parseWeight,
   suggestNextSet,
   type MuscleGroup,
   type WorkoutSet,
 } from '@/domain/workouts/workouts';
-import { colors, radius, spacing } from '@/ui/theme';
+import { useI18n } from '@/i18n/useI18n';
+import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
+
+import { formatSet, formatSetsCompact } from './formatSets';
 
 interface Props {
   name: string;
@@ -31,9 +30,13 @@ interface Props {
 }
 
 export function ExerciseCard(props: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const i18n = useI18n();
+  const { t, dayInline } = i18n;
   const { name, muscleGroup, sets, lastTime, prSetIds, onDeleteSet, onRemove } = props;
   const isCardio = muscleGroup === 'cardio';
-  const show = (s: WorkoutSet) => (isCardio ? `${s.reps} min` : formatSet(s));
+  const show = (s: WorkoutSet) => (isCardio ? `${s.reps} min` : formatSet(s, i18n));
 
   return (
     <View style={styles.card}>
@@ -41,16 +44,16 @@ export function ExerciseCard(props: Props) {
         <View style={styles.flex}>
           <Text style={styles.name}>{name}</Text>
           <Text style={styles.muted}>
-            {muscleLabel(muscleGroup)}
+            {t(`muscle.${muscleGroup}`)}
             {lastTime && lastTime.sets.length > 0
-              ? ` · ${formatDayLabel(lastTime.date, props.today).toLowerCase()}: ${
-                  isCardio ? lastTime.sets.map((s) => `${s.reps} min`).join(', ') : formatSetsCompact(lastTime.sets)
+              ? ` · ${dayInline(lastTime.date, props.today)}: ${
+                  isCardio ? lastTime.sets.map((s) => `${s.reps} min`).join(', ') : formatSetsCompact(lastTime.sets, i18n)
                 }`
-              : ' · primera vez'}
+              : ` · ${t('workout.firstTime')}`}
           </Text>
         </View>
         {onRemove ? (
-          <Pressable onPress={onRemove} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Quitar ${name}`}>
+          <Pressable onPress={onRemove} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('common.removeName', { name })}>
             <Ionicons name="close" size={22} color={colors.muted} />
           </Pressable>
         ) : null}
@@ -63,9 +66,9 @@ export function ExerciseCard(props: Props) {
             <Text style={styles.setIndex}>{i + 1}</Text>
             <Text style={styles.setText}>{show(s)}</Text>
             {pr ? (
-              <View style={styles.prBadge} accessibilityLabel="Récord personal">
+              <View style={styles.prBadge} accessibilityLabel={t('workout.personalRecord')}>
                 <Ionicons name="trophy" size={12} color={colors.warning} />
-                <Text style={styles.prText}>Récord</Text>
+                <Text style={styles.prText}>{t('workout.record')}</Text>
               </View>
             ) : null}
             <View style={styles.flex} />
@@ -73,7 +76,7 @@ export function ExerciseCard(props: Props) {
               onPress={() => onDeleteSet(s.id)}
               hitSlop={10}
               accessibilityRole="button"
-              accessibilityLabel={`Borrar serie ${i + 1}: ${show(s)}`}
+              accessibilityLabel={t('workout.deleteSet', { n: i + 1, set: show(s) })}
             >
               <Ionicons name="trash-outline" size={18} color={colors.muted} />
             </Pressable>
@@ -85,7 +88,8 @@ export function ExerciseCard(props: Props) {
         <AddSetForm
           isCardio={isCardio}
           exerciseName={name}
-          initial={suggestNextSet(sets, lastTime?.sets ?? [])}
+          sets={sets}
+          lastTime={lastTime?.sets ?? []}
           onAdd={props.onAddSet}
         />
       ) : null}
@@ -93,36 +97,43 @@ export function ExerciseCard(props: Props) {
   );
 }
 
-const toInput = (n: number | undefined) => (n === undefined || n === 0 ? '' : String(n).replace('.', ','));
-
 function AddSetForm({
   isCardio,
   exerciseName,
-  initial,
+  sets,
+  lastTime,
   onAdd,
 }: {
   isCardio: boolean;
   exerciseName: string;
-  initial?: { reps: number; weightKg: number };
+  sets: readonly WorkoutSet[];
+  lastTime: readonly WorkoutSet[];
   onAdd: Props['onAddSet'];
 }) {
-  // Estado inicial perezoso: tras añadir una serie se conservan los valores (la siguiente suele ser igual).
-  const [weight, setWeight] = useState(() => toInput(initial?.weightKg));
-  const [reps, setReps] = useState(() => toInput(initial?.reps));
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t, m, input, decimal } = useI18n();
+  const toInput = (n: number | undefined) => (n ? input(n) : '');
+  const [weight, setWeight] = useState(() => toInput(suggestNextSet(sets, lastTime)?.weightKg));
+  const [reps, setReps] = useState(() => toInput(suggestNextSet(sets, lastTime)?.reps));
   const [error, setError] = useState<{ field: 'weight' | 'reps'; message: string }>();
   const [saving, setSaving] = useState(false);
 
   const submit = async () => {
     const r = parseReps(reps);
-    const w = isCardio ? ({ ok: true, value: 0 } as const) : parseWeight(weight);
-    if (!w.ok) return setError({ field: 'weight', message: w.error });
-    if (!r.ok) return setError({ field: 'reps', message: isCardio ? 'Indica los minutos (1–100)' : r.error });
+    const w = isCardio ? ({ ok: true, value: 0 } as const) : parseWeight(weight, decimal);
+    if (!w.ok) return setError({ field: 'weight', message: m(w.error) });
+    if (!r.ok) return setError({ field: 'reps', message: isCardio ? t('workout.error.minutes') : m(r.error) });
     setError(undefined);
     setSaving(true);
     try {
       await onAdd(r.value, w.value);
+      // Propone la serie siguiente sin desmontar el campo: el teclado sigue abierto.
+      const next = suggestNextSet([...sets, { reps: r.value, weightKg: w.value }], lastTime);
+      setWeight(toInput(next?.weightKg));
+      setReps(toInput(next?.reps));
     } catch {
-      setError({ field: 'reps', message: 'No se pudo guardar la serie' });
+      setError({ field: 'reps', message: t('workout.error.saveSet') });
     } finally {
       setSaving(false);
     }
@@ -140,7 +151,7 @@ function AddSetForm({
               placeholder="0"
               placeholderTextColor={colors.muted}
               style={styles.input}
-              accessibilityLabel={`Peso para ${exerciseName}, en kilos`}
+              accessibilityLabel={t('workout.a11y.weight', { name: exerciseName })}
               returnKeyType="next"
             />
             <Text style={styles.unit}>kg</Text>
@@ -154,7 +165,7 @@ function AddSetForm({
             placeholder="0"
             placeholderTextColor={colors.muted}
             style={styles.input}
-            accessibilityLabel={isCardio ? `Minutos de ${exerciseName}` : `Repeticiones de ${exerciseName}`}
+            accessibilityLabel={t(isCardio ? 'workout.a11y.minutes' : 'workout.a11y.reps', { name: exerciseName })}
             onSubmitEditing={submit}
             returnKeyType="done"
           />
@@ -165,10 +176,10 @@ function AddSetForm({
           disabled={saving}
           style={({ pressed }) => [styles.addButton, (pressed || saving) && styles.pressed]}
           accessibilityRole="button"
-          accessibilityLabel={`Añadir serie de ${exerciseName}`}
+          accessibilityLabel={t('workout.a11y.addSet', { name: exerciseName })}
         >
-          <Ionicons name="add" size={22} color={colors.bg} />
-          <Text style={styles.addText}>Serie</Text>
+          <Ionicons name="add" size={22} color={colors.onPrimary} />
+          <Text style={styles.addText}>{t('workout.set')}</Text>
         </Pressable>
       </View>
       {error ? (
@@ -180,7 +191,7 @@ function AddSetForm({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   card: {
     backgroundColor: colors.card,
     borderRadius: radius,
@@ -207,7 +218,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: colors.warningSoft,
     borderRadius: 999,
     paddingHorizontal: spacing(2),
     paddingVertical: 2,
@@ -236,7 +247,7 @@ const styles = StyleSheet.create({
     borderRadius: radius,
     paddingHorizontal: spacing(3),
   },
-  addText: { color: colors.bg, fontWeight: '700' },
+  addText: { color: colors.onPrimary, fontWeight: '700' },
   pressed: { opacity: 0.7 },
   error: { color: colors.danger, fontSize: 12 },
-});
+}));

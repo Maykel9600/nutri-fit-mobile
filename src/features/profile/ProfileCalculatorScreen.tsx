@@ -1,3 +1,5 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -7,7 +9,6 @@ import {
   Pressable,
   ScrollView,
   type ScrollViewInstance,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
@@ -18,10 +19,11 @@ import type { ActivityLevel, Goal, NutritionPlan, Sex } from '@/domain/nutrition
 import { getSupplementGuide } from '@/domain/supplements/supplements';
 import { DemoDataCard } from '@/features/demo/DemoDataCard';
 import { SupplementGuideCard } from '@/features/supplements/SupplementGuideCard';
-import { NumberField } from '@/ui/components/NumberField';
-import { Segmented, type SegmentedOption } from '@/ui/components/Segmented';
+import { useI18n } from '@/i18n/useI18n';
+import { FormField } from '@/ui/components/FormField';
+import { Segmented } from '@/ui/components/Segmented';
 import { StateView } from '@/ui/components/StateView';
-import { colors, radius, spacing } from '@/ui/theme';
+import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 import {
   EMPTY_FORM,
@@ -33,26 +35,9 @@ import {
 } from './profileSchema';
 import { useProfileStore } from './useProfileStore';
 
-const VALIDATION_HINT = 'Revisa los campos marcados en rojo.';
-
-const SEX_OPTIONS: SegmentedOption<Sex>[] = [
-  { value: 'male', label: 'Hombre' },
-  { value: 'female', label: 'Mujer' },
-];
-
-const ACTIVITY_OPTIONS: SegmentedOption<ActivityLevel>[] = [
-  { value: 'sedentary', label: 'Sedentario', hint: 'Trabajo sentado, poco o ningún ejercicio' },
-  { value: 'light', label: 'Ligero', hint: 'Ejercicio 1–3 días/semana' },
-  { value: 'moderate', label: 'Moderado', hint: 'Ejercicio 3–5 días/semana' },
-  { value: 'active', label: 'Activo', hint: 'Ejercicio 6–7 días/semana' },
-  { value: 'very_active', label: 'Muy activo', hint: 'Entreno intenso diario o trabajo físico' },
-];
-
-const GOAL_OPTIONS: SegmentedOption<Goal>[] = [
-  { value: 'cut', label: 'Definición' },
-  { value: 'maintain', label: 'Mantener' },
-  { value: 'bulk', label: 'Volumen' },
-];
+const SEX: readonly Sex[] = ['male', 'female'];
+const ACTIVITY: readonly ActivityLevel[] = ['sedentary', 'light', 'moderate', 'active', 'very_active'];
+const GOALS: readonly Goal[] = ['cut', 'maintain', 'bulk'];
 
 interface Props {
   /** Se llama tras guardar con éxito (p. ej. para salir del onboarding). */
@@ -61,6 +46,7 @@ interface Props {
 
 /** Carga el perfil guardado y, cuando está listo, monta el formulario ya relleno. */
 export function ProfileCalculatorScreen({ onSaved }: Props) {
+  const { t } = useI18n();
   const status = useProfileStore((s) => s.status);
   const loadError = useProfileStore((s) => s.error);
   const load = useProfileStore((s) => s.load);
@@ -70,26 +56,29 @@ export function ProfileCalculatorScreen({ onSaved }: Props) {
   }, [status, load]);
 
   if (status === 'idle' || status === 'loading') return <StateView kind="loading" />;
-  if (status === 'error') return <StateView kind="error" message={loadError} onRetry={load} />;
+  if (status === 'error') return <StateView kind="error" message={loadError ? t('profile.loadError') : undefined} onRetry={load} />;
   return <ProfileForm onSaved={onSaved} />;
 }
 
 function ProfileForm({ onSaved }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t, m, input, decimal } = useI18n();
   const profile = useProfileStore((s) => s.profile);
   const save = useProfileStore((s) => s.save);
 
   const [values, setValues] = useState<ProfileFormValues>(() =>
-    profile ? profileToFormValues(profile) : EMPTY_FORM,
+    profile ? profileToFormValues(profile, input) : EMPTY_FORM,
   );
   const [errors, setErrors] = useState<FormErrors>({});
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState(false);
 
   // Vista previa en vivo: si el formulario es válido, recalculamos mientras se escribe.
   const draft = useMemo(() => {
-    const r = validateProfileForm(values);
+    const r = validateProfileForm(values, decimal);
     return r.ok ? r.data : null;
-  }, [values]);
+  }, [values, decimal]);
   const plan = useMemo(() => (draft ? buildNutritionPlan(draft) : null), [draft]);
   const guide = useMemo(() => (draft && plan ? getSupplementGuide(draft, plan) : null), [draft, plan]);
   const isDirty = !sameProfile(draft, profile);
@@ -105,21 +94,21 @@ function ProfileForm({ onSaved }: Props) {
   }
 
   async function onSubmit() {
-    const result = validateProfileForm(values);
+    const result = validateProfileForm(values, decimal);
     if (!result.ok) {
       setErrors(result.errors);
       // Los únicos campos que pueden fallar están en "Datos básicos": llevamos al usuario hasta ellos.
       scrollRef.current?.scrollTo({ y: Math.max(0, basicsY.current - spacing(4)), animated: true });
-      AccessibilityInfo.announceForAccessibility(VALIDATION_HINT);
+      AccessibilityInfo.announceForAccessibility(t('profile.checkFields'));
       return;
     }
     setSaving(true);
-    setSaveError(null);
+    setSaveError(false);
     try {
       await save(result.data);
       onSaved?.();
     } catch {
-      setSaveError('No se pudo guardar el perfil. Inténtalo de nuevo.');
+      setSaveError(true);
     } finally {
       setSaving(false);
     }
@@ -130,85 +119,95 @@ function ProfileForm({ onSaved }: Props) {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
-            <Text style={styles.title} accessibilityRole="header">
-              {profile ? 'Tu perfil' : 'Empecemos'}
-            </Text>
+            <View style={styles.titleRow}>
+              <Text style={styles.title} accessibilityRole="header">
+                {t(profile ? 'profile.title' : 'profile.start')}
+              </Text>
+              <Pressable
+                onPress={() => router.push('/settings')}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel={t('nav.settings')}
+              >
+                <Ionicons name="settings-outline" size={24} color={colors.primary} />
+              </Pressable>
+            </View>
             <Text style={styles.subtitle}>
-              Calculamos tu metabolismo basal (Mifflin-St Jeor), tu gasto diario y tu reparto de macros.
+              {t('profile.subtitle')}
             </Text>
           </View>
 
-          <Section title="Datos básicos" onLayoutY={(y) => (basicsY.current = y)}>
+          <Section title={t('profile.basics')} onLayoutY={(y) => (basicsY.current = y)}>
             <Segmented
-              options={SEX_OPTIONS}
+              options={SEX.map((v) => ({ value: v, label: t(`sex.${v}`) }))}
               value={values.sex}
               onChange={(v) => setField('sex', v)}
-              accessibilityLabel="Sexo"
+              accessibilityLabel={t('profile.sex')}
             />
             <View style={styles.row}>
               <View style={styles.flex}>
-                <NumberField
-                  label="Edad"
-                  unit="años"
+                <FormField
+                  label={t('profile.age')}
+                  unit={t('profile.years')}
                   keyboardType="number-pad"
                   maxLength={3}
                   placeholder="30"
                   value={values.age}
                   onChangeText={(v) => setField('age', v)}
-                  error={errors.age}
+                  error={errors.age && m(errors.age)}
                 />
               </View>
               <View style={styles.flex}>
-                <NumberField
-                  label="Altura"
+                <FormField
+                  label={t('profile.height')}
                   unit="cm"
                   maxLength={5}
                   placeholder="175"
                   value={values.heightCm}
                   onChangeText={(v) => setField('heightCm', v)}
-                  error={errors.heightCm}
+                  error={errors.heightCm && m(errors.heightCm)}
                 />
               </View>
             </View>
-            <NumberField
-              label="Peso"
+            <FormField
+              label={t('profile.weight')}
               unit="kg"
               maxLength={5}
-              placeholder="75,5"
+              placeholder={input(75.5)}
               value={values.weightKg}
               onChangeText={(v) => setField('weightKg', v)}
-              error={errors.weightKg}
+              error={errors.weightKg && m(errors.weightKg)}
             />
           </Section>
 
-          <Section title="Nivel de actividad">
+          <Section title={t('profile.activity')}>
             <Segmented
               vertical
-              options={ACTIVITY_OPTIONS}
+              options={ACTIVITY.map((v) => ({ value: v, label: t(`activity.${v}`), hint: t(`activity.${v}.hint`) }))}
               value={values.activityLevel}
               onChange={(v) => setField('activityLevel', v)}
-              accessibilityLabel="Nivel de actividad"
+              accessibilityLabel={t('profile.activity')}
             />
           </Section>
 
-          <Section title="Objetivo">
+          <Section title={t('profile.goal')}>
             <Segmented
-              options={GOAL_OPTIONS}
+              options={GOALS.map((v) => ({ value: v, label: t(`goal.${v}`) }))}
               value={values.goal}
               onChange={(v) => setField('goal', v)}
-              accessibilityLabel="Objetivo"
+              accessibilityLabel={t('profile.goal')}
             />
           </Section>
 
           {plan ? (
             <ResultsCard plan={plan} isPreview={!!profile && isDirty} />
           ) : (
-            <StateView kind="empty" compact message="Completa tus datos para ver tu cálculo." />
+            <StateView kind="empty" compact message={t('profile.fillIn')} />
           )}
           {guide ? <SupplementGuideCard guide={guide} /> : null}
 
-          {hasErrors ? <Text style={styles.error}>{VALIDATION_HINT}</Text> : null}
-          {saveError ? <Text style={styles.error}>{saveError}</Text> : null}
+          {hasErrors ? <Text style={styles.error}>{t('profile.checkFields')}</Text> : null}
+          {saveError ? <Text style={styles.error}>{t('profile.saveError')}</Text> : null}
           <Pressable
             onPress={onSubmit}
             disabled={saving || isSavedAndClean}
@@ -217,10 +216,10 @@ function ProfileForm({ onSaved }: Props) {
             accessibilityState={{ disabled: saving || isSavedAndClean, busy: saving }}
           >
             {saving ? (
-              <ActivityIndicator color={colors.bg} />
+              <ActivityIndicator color={colors.onPrimary} />
             ) : (
               <Text style={styles.buttonText}>
-                {!profile ? 'Guardar y continuar' : isDirty ? 'Guardar cambios' : 'Perfil guardado ✓'}
+                {t(!profile ? 'profile.saveContinue' : isDirty ? 'common.saveChanges' : 'profile.saved')}
               </Text>
             )}
           </Pressable>
@@ -241,6 +240,7 @@ function Section({
   /** Posición vertical de la sección dentro del ScrollView (para desplazarse hasta ella). */
   onLayoutY?: (y: number) => void;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.section} onLayout={onLayoutY ? (e) => onLayoutY(e.nativeEvent.layout.y) : undefined}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -250,40 +250,43 @@ function Section({
 }
 
 function ResultsCard({ plan, isPreview }: { plan: NutritionPlan; isPreview: boolean }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t, m, num, int } = useI18n();
   const { targets, split } = plan;
   return (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle}>Tu objetivo diario</Text>
-        {isPreview ? <Text style={styles.badge}>Vista previa sin guardar</Text> : null}
+        <Text style={styles.cardTitle}>{t('profile.dailyTarget')}</Text>
+        {isPreview ? <Text style={styles.badge}>{t('profile.preview')}</Text> : null}
       </View>
       <Text style={styles.kcal}>
-        {targets.kcal.toLocaleString('es-ES')} <Text style={styles.kcalUnit}>kcal</Text>
+        {int(targets.kcal)} <Text style={styles.kcalUnit}>kcal</Text>
       </Text>
 
       <View style={styles.metaRow}>
-        <Meta label="TMB" value={`${plan.bmr} kcal`} />
-        <Meta label="TDEE" value={`${plan.tdee} kcal`} />
-        <Meta label="IMC" value={plan.bmi.toFixed(1).replace('.', ',')} />
+        <Meta label={t('profile.bmr')} value={`${int(plan.bmr)} kcal`} />
+        <Meta label="TDEE" value={`${int(plan.tdee)} kcal`} />
+        <Meta label={t('profile.bmi')} value={num(plan.bmi)} />
       </View>
 
       <View
         style={styles.splitBar}
         accessible
-        accessibilityLabel={`Proteína ${split.proteinPct} %, carbohidratos ${split.carbsPct} %, grasas ${split.fatPct} %`}
+        accessibilityLabel={t('profile.a11y.split', { p: split.proteinPct, c: split.carbsPct, f: split.fatPct })}
       >
         <View style={{ flex: split.proteinPct, backgroundColor: colors.protein }} />
         <View style={{ flex: split.carbsPct, backgroundColor: colors.carbs }} />
         <View style={{ flex: split.fatPct, backgroundColor: colors.fat }} />
       </View>
 
-      <MacroRow label="Proteína" grams={targets.proteinG} pct={split.proteinPct} color={colors.protein} />
-      <MacroRow label="Carbohidratos" grams={targets.carbsG} pct={split.carbsPct} color={colors.carbs} />
-      <MacroRow label="Grasas" grams={targets.fatG} pct={split.fatPct} color={colors.fat} />
+      <MacroRow label={t('macro.protein')} grams={targets.proteinG} pct={split.proteinPct} color={colors.protein} />
+      <MacroRow label={t('macro.carbs')} grams={targets.carbsG} pct={split.carbsPct} color={colors.carbs} />
+      <MacroRow label={t('macro.fat')} grams={targets.fatG} pct={split.fatPct} color={colors.fat} />
 
       {plan.warnings.map((w) => (
-        <Text key={w} style={styles.warning}>
-          ⚠️ {w}
+        <Text key={w.key} style={styles.warning}>
+          ⚠️ {m(w)}
         </Text>
       ))}
     </View>
@@ -291,6 +294,7 @@ function ResultsCard({ plan, isPreview }: { plan: NutritionPlan; isPreview: bool
 }
 
 function Meta({ label, value }: { label: string; value: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.meta}>
       <Text style={styles.metaLabel}>{label}</Text>
@@ -300,21 +304,24 @@ function Meta({ label, value }: { label: string; value: string }) {
 }
 
 function MacroRow({ label, grams, pct, color }: { label: string; grams: number; pct: number; color: string }) {
+  const styles = useStyles();
+  const { t } = useI18n();
   return (
     <View style={styles.macroRow}>
       <View style={[styles.dot, { backgroundColor: color }]} />
       <Text style={styles.macroLabel}>{label}</Text>
       <Text style={styles.macroValue}>{grams} g</Text>
-      <Text style={styles.macroPct}>{pct} %</Text>
+      <Text style={styles.macroPct}>{t('common.pct', { n: pct })}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   content: { padding: spacing(5), gap: spacing(6), paddingBottom: spacing(12) },
   header: { gap: spacing(2) },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { color: colors.text, fontSize: 28, fontWeight: '700' },
   subtitle: { color: colors.muted },
   section: { gap: spacing(3) },
@@ -347,5 +354,5 @@ const styles = StyleSheet.create({
   error: { color: colors.danger, textAlign: 'center' },
   button: { backgroundColor: colors.primary, borderRadius: radius, paddingVertical: spacing(4), alignItems: 'center' },
   buttonDim: { opacity: 0.6 },
-  buttonText: { color: colors.bg, fontWeight: '700', fontSize: 16 },
-});
+  buttonText: { color: colors.onPrimary, fontWeight: '700', fontSize: 16 },
+}));

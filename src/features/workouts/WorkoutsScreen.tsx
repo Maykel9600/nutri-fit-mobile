@@ -1,23 +1,24 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { SessionListItem } from '@/data/repositories/workoutRepository';
-import { formatDayLabel, toDateKey } from '@/domain/diary/dates';
+import { toDateKey } from '@/domain/diary/dates';
 import { weekStart } from '@/domain/summary/weekly';
 import { durationMinutes } from '@/domain/workouts/workouts';
+import { useI18n } from '@/i18n/useI18n';
 import { StateView } from '@/ui/components/StateView';
-import { capitalizeFirst } from '@/lib/text';
-import { colors, radius, spacing } from '@/ui/theme';
+import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 import { sessionDisplayName } from './sessionName';
 import { useActiveWorkout, useStartWorkout, useWorkoutHistory } from './workoutQueries';
 
-const fmt = (n: number) => n.toLocaleString('es-ES');
-
 export function WorkoutsScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t } = useI18n();
   const today = toDateKey(new Date());
   const history = useWorkoutHistory();
   const active = useActiveWorkout();
@@ -36,7 +37,7 @@ export function WorkoutsScreen() {
       { date: today, copyFromId },
       {
         onSuccess: (id) => router.push({ pathname: '/workout/[id]', params: { id } }),
-        onError: () => Alert.alert('No se pudo empezar el entreno', 'Inténtalo de nuevo.'),
+        onError: () => Alert.alert(t('workout.error.start'), t('common.tryAgain')),
       },
     );
 
@@ -45,7 +46,7 @@ export function WorkoutsScreen() {
     return (
       <StateView
         kind="error"
-        message="No se pudo cargar el historial."
+        message={t('workout.error.history')}
         onRetry={() => {
           void history.refetch();
           void active.refetch();
@@ -57,7 +58,7 @@ export function WorkoutsScreen() {
   const header = (
     <View style={styles.header}>
       <Text style={styles.title} accessibilityRole="header">
-        Entreno
+        {t('nav.workout')}
       </Text>
 
       {active.data ? (
@@ -66,8 +67,8 @@ export function WorkoutsScreen() {
           style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
           accessibilityRole="button"
         >
-          <Ionicons name="play" size={18} color={colors.bg} />
-          <Text style={styles.primaryText}>Continuar entreno en curso</Text>
+          <Ionicons name="play" size={18} color={colors.onPrimary} />
+          <Text style={styles.primaryText}>{t('workout.continue')}</Text>
         </Pressable>
       ) : (
         <View style={styles.actions}>
@@ -77,8 +78,8 @@ export function WorkoutsScreen() {
             style={({ pressed }) => [styles.primary, styles.flex, (pressed || start.isPending) && styles.pressed]}
             accessibilityRole="button"
           >
-            <Ionicons name="add" size={20} color={colors.bg} />
-            <Text style={styles.primaryText}>Empezar entreno</Text>
+            <Ionicons name="add" size={20} color={colors.onPrimary} />
+            <Text style={styles.primaryText}>{t('workout.start')}</Text>
           </Pressable>
           {lastCompleted ? (
             <Pressable
@@ -86,11 +87,11 @@ export function WorkoutsScreen() {
               disabled={start.isPending}
               style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
               accessibilityRole="button"
-              accessibilityLabel={`Repetir ${sessionDisplayName(lastCompleted)}`}
-              accessibilityHint="Copia las series del último entreno como punto de partida"
+              accessibilityLabel={t('workout.repeatName', { name: sessionDisplayName(lastCompleted, t) })}
+              accessibilityHint={t('workout.repeatHint')}
             >
               <Ionicons name="repeat" size={18} color={colors.primary} />
-              <Text style={styles.secondaryText}>Repetir último</Text>
+              <Text style={styles.secondaryText}>{t('workout.repeatLast')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -99,11 +100,11 @@ export function WorkoutsScreen() {
       <View style={styles.weekCard}>
         <Text style={styles.weekValue}>{week.count}</Text>
         <Text style={styles.muted}>
-          {week.count === 1 ? 'entreno' : 'entrenos'} esta semana · {fmt(week.sets)} series
+          {t('workout.weekLine', { n: week.count, sets: week.sets })}
         </Text>
       </View>
 
-      {sessions.length > 0 ? <Text style={styles.section}>Historial</Text> : null}
+      {sessions.length > 0 ? <Text style={styles.section}>{t('workout.history')}</Text> : null}
     </View>
   );
 
@@ -119,7 +120,7 @@ export function WorkoutsScreen() {
           <StateView
             kind="empty"
             compact
-            message="Aún no has registrado entrenos. Empieza uno y añade ejercicios y series sobre la marcha."
+            message={t('workout.noHistory')}
           />
         }
         renderItem={({ item }) => <SessionRow item={item} today={today} />}
@@ -129,11 +130,14 @@ export function WorkoutsScreen() {
 }
 
 function SessionRow({ item, today }: { item: SessionListItem; today: string }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t, int, day } = useI18n();
   const minutes = durationMinutes(item.startedAt, item.finishedAt);
   const parts = [
-    `${item.exercises} ${item.exercises === 1 ? 'ejercicio' : 'ejercicios'}`,
-    `${item.sets} series`,
-    item.volumeKg > 0 ? `${fmt(item.volumeKg)} kg` : undefined,
+    t('workout.nExercises', { n: item.exercises }),
+    t('workout.nSets', { n: item.sets }),
+    item.volumeKg > 0 ? `${int(item.volumeKg)} kg` : undefined,
     minutes ? `${minutes} min` : undefined,
   ].filter(Boolean);
 
@@ -144,22 +148,22 @@ function SessionRow({ item, today }: { item: SessionListItem; today: string }) {
       accessibilityRole="button"
     >
       <View style={styles.flex}>
-        <Text style={styles.rowDate}>{capitalizeFirst(formatDayLabel(item.date, today))}</Text>
-        <Text style={styles.rowTitle}>{sessionDisplayName(item)}</Text>
+        <Text style={styles.rowDate}>{day(item.date, today)}</Text>
+        <Text style={styles.rowTitle}>{sessionDisplayName(item, t)}</Text>
         <Text style={styles.muted}>{parts.join(' · ')}</Text>
       </View>
       {item.completed ? (
-        <Ionicons name="checkmark-circle" size={24} color={colors.primary} accessibilityLabel="Completado" />
+        <Ionicons name="checkmark-circle" size={24} color={colors.primary} accessibilityLabel={t('workout.completed')} />
       ) : (
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>En curso</Text>
+          <Text style={styles.badgeText}>{t('workout.ongoing')}</Text>
         </View>
       )}
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing(4), paddingBottom: spacing(12) },
   header: { gap: spacing(4), marginBottom: spacing(3) },
@@ -176,7 +180,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing(4),
     paddingHorizontal: spacing(4),
   },
-  primaryText: { color: colors.bg, fontWeight: '700', fontSize: 16 },
+  primaryText: { color: colors.onPrimary, fontWeight: '700', fontSize: 16 },
   secondary: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -221,4 +225,4 @@ const styles = StyleSheet.create({
     paddingVertical: spacing(1),
   },
   badgeText: { color: colors.primary, fontSize: 12, fontWeight: '600' },
-});
+}));

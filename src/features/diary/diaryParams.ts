@@ -8,16 +8,19 @@ import { isMealType, type MealType } from '@/domain/diary/types';
 export interface DiaryTarget {
   meal: MealType;
   date: string;
+  /** El alimento elegido va a la receta que se está editando, no al diario. */
+  pick?: 'recipe';
 }
 
-/** Comida y día destino leídos de la ruta, con valores por defecto si faltan o son inválidos. */
+/** Destino leído de la ruta, con valores por defecto si faltan o son inválidos. Se propaga tal cual entre pantallas. */
 export function useDiaryTarget(): DiaryTarget {
-  const { meal, date } = useLocalSearchParams<{ meal?: string; date?: string }>();
+  const { meal, date, pick } = useLocalSearchParams<{ meal?: string; date?: string; pick?: string }>();
   return useMemo(() => {
     const now = new Date();
     return {
       meal: isMealType(meal) ? meal : suggestMeal(now.getHours()),
       date: isDateKey(date) ? date : toDateKey(now),
+      ...(pick === 'recipe' ? { pick } : {}),
     };
-  }, [meal, date]);
+  }, [meal, date, pick]);
 }

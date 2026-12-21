@@ -1,10 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { WEEKDAY_SHORT, type DaySummary } from '@/domain/summary/weekly';
-import { colors, spacing } from '@/ui/theme';
+import type { DaySummary } from '@/domain/summary/weekly';
+import { useI18n } from '@/i18n/useI18n';
+import { createStyles, spacing } from '@/ui/theme';
 
 const PLOT_HEIGHT = 150;
-const fmt = (n: number) => n.toLocaleString('es-ES');
 
 interface Props {
   days: readonly DaySummary[];
@@ -19,6 +19,8 @@ interface Props {
  * El detalle de cada barra aparece al tocarla (y en la tabla de debajo, que hace de vista accesible).
  */
 export function KcalWeekChart({ days, targetKcal, selected, onSelect }: Props) {
+  const styles = useStyles();
+  const { t, int, dayInline, dayInitial } = useI18n();
   const maxKcal = Math.max(...days.map((d) => d.kcal), 0);
   // Margen superior: ni la barra más alta ni el objetivo tocan el techo.
   const scaleMax = Math.max(maxKcal, (targetKcal ?? 0) * 1.15, 1) * 1.08;
@@ -26,12 +28,12 @@ export function KcalWeekChart({ days, targetKcal, selected, onSelect }: Props) {
   const hasSelection = days.some((d) => d.date === selected && d.kcal > 0);
 
   return (
-    <View accessibilityLabel="Gráfico de calorías por día" accessible={false}>
+    <View accessibilityLabel={t('summary.a11y.chart')} accessible={false}>
       {targetKcal ? (
         // Clave de la línea fuera del área de barras: nunca se solapa con una barra alta.
         <View style={styles.key}>
           <View style={styles.keySwatch} />
-          <Text style={styles.keyText}>Objetivo {fmt(targetKcal)} kcal</Text>
+          <Text style={styles.keyText}>{t('summary.targetKcal', { n: targetKcal })}</Text>
         </View>
       ) : null}
       <View style={[styles.plot, { height: PLOT_HEIGHT }]}>
@@ -46,7 +48,7 @@ export function KcalWeekChart({ days, targetKcal, selected, onSelect }: Props) {
         ) : null}
 
         <View style={styles.bars}>
-          {days.map((d, i) => {
+          {days.map((d) => {
             const isSelected = d.date === selected;
             const dim = hasSelection && !isSelected;
             const h = d.kcal > 0 ? Math.max(4, y(d.kcal)) : 0;
@@ -58,13 +60,11 @@ export function KcalWeekChart({ days, targetKcal, selected, onSelect }: Props) {
                 hitSlop={4}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}
-                accessibilityLabel={
-                  d.kcalStatus === 'future'
-                    ? `${WEEKDAY_SHORT[i]}: día futuro`
-                    : d.kcal > 0
-                      ? `${WEEKDAY_SHORT[i]}: ${fmt(d.kcal)} kilocalorías`
-                      : `${WEEKDAY_SHORT[i]}: sin registros`
-                }
+                accessibilityLabel={`${dayInline(d.date, '')}: ${
+                  d.kcalStatus !== 'future' && d.kcal > 0
+                    ? `${int(d.kcal)} kcal`
+                    : t(d.kcalStatus === 'future' ? 'status.future' : 'status.none')
+                }`}
               >
                 {h > 0 ? (
                   <View style={[styles.bar, { height: h }, dim && styles.barDim]} />
@@ -78,12 +78,12 @@ export function KcalWeekChart({ days, targetKcal, selected, onSelect }: Props) {
       </View>
 
       <View style={styles.axis}>
-        {days.map((d, i) => (
+        {days.map((d) => (
           <Text
             key={d.date}
             style={[styles.axisLabel, d.date === selected && styles.axisLabelSelected, d.kcalStatus === 'future' && styles.future]}
           >
-            {WEEKDAY_SHORT[i]}
+            {dayInitial(d.date)}
           </Text>
         ))}
       </View>
@@ -91,7 +91,7 @@ export function KcalWeekChart({ days, targetKcal, selected, onSelect }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   plot: { position: 'relative', marginTop: spacing(3) },
   baseline: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: colors.border },
   targetWrap: { position: 'absolute', left: 0, right: 0, zIndex: 2 },
@@ -118,4 +118,4 @@ const styles = StyleSheet.create({
   axisLabel: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 12, fontWeight: '600' },
   axisLabelSelected: { color: colors.text },
   future: { opacity: 0.4 },
-});
+}));

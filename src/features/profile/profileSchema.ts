@@ -1,29 +1,33 @@
 import { z } from 'zod';
 
+import { msg, type Msg } from '@/domain/message';
+import { type DecimalSeparator, parseDecimal } from '@/domain/numbers';
 import type { UserProfile } from '@/domain/nutrition/types';
 
-/** Campos numéricos como string (vienen de TextInput); acepta coma decimal. El primer error de cada campo gana. */
-const numberField = (label: string, min: number, max: number, integer = false) =>
-  z
-    .string()
-    .trim()
-    .min(1, `${label}: campo obligatorio`)
-    .transform((v) => Number(v.replace(',', '.')))
-    .refine((n) => Number.isFinite(n), `${label}: introduce un número`)
-    .refine((n) => !integer || Number.isInteger(n), `${label}: debe ser un número entero`)
-    .refine((n) => n >= min && n <= max, `${label}: debe estar entre ${min} y ${max}`);
+const RANGES = {
+  age: { min: 14, max: 100, integer: true },
+  heightCm: { min: 120, max: 230, integer: false },
+  weightKg: { min: 35, max: 300, integer: false },
+} as const;
+type NumericField = keyof typeof RANGES;
 
-export const profileFormSchema = z.object({
+export interface ProfileFormValues extends Pick<UserProfile, 'sex' | 'activityLevel' | 'goal'> {
+  /** Los números son texto mientras se editan. */
+  age: string;
+  heightCm: string;
+  weightKg: string;
+}
+
+const profileSchema = z.object({
   sex: z.enum(['male', 'female']),
-  age: numberField('Edad', 14, 100, true),
-  heightCm: numberField('Altura', 120, 230),
-  weightKg: numberField('Peso', 35, 300),
+  age: z.number(),
+  heightCm: z.number(),
+  weightKg: z.number(),
   activityLevel: z.enum(['sedentary', 'light', 'moderate', 'active', 'very_active']),
   goal: z.enum(['cut', 'maintain', 'bulk']),
 });
 
-export type ProfileFormValues = z.input<typeof profileFormSchema>;
-export type FormErrors = Partial<Record<keyof ProfileFormValues, string>>;
+export type FormErrors = Partial<Record<keyof ProfileFormValues, Msg>>;
 
 export const EMPTY_FORM: ProfileFormValues = {
   sex: 'male',
@@ -36,23 +40,30 @@ export const EMPTY_FORM: ProfileFormValues = {
 
 export type ValidationResult = { ok: true; data: UserProfile } | { ok: false; errors: FormErrors };
 
-export function validateProfileForm(values: ProfileFormValues): ValidationResult {
-  const result = profileFormSchema.safeParse(values);
-  if (result.success) return { ok: true, data: result.data };
-
+export function validateProfileForm(values: ProfileFormValues, decimal: DecimalSeparator = ','): ValidationResult {
   const errors: FormErrors = {};
-  for (const issue of result.error.issues) {
-    const key = issue.path[0] as keyof ProfileFormValues | undefined;
-    if (key && !errors[key]) errors[key] = issue.message;
+  const numbers = {} as Record<NumericField, number>;
+
+  for (const field of Object.keys(RANGES) as NumericField[]) {
+    const { min, max, integer } = RANGES[field];
+    const n = parseDecimal(values[field], decimal);
+    if (!values[field].trim()) errors[field] = msg('error.required');
+    else if (n === null) errors[field] = msg('error.number');
+    else if (integer && !Number.isInteger(n)) errors[field] = msg('error.integer');
+    else if (n < min || n > max) errors[field] = msg('error.range', { min, max });
+    else numbers[field] = n;
   }
-  return { ok: false, errors };
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  const result = profileSchema.safeParse({ ...values, ...numbers });
+  return result.success ? { ok: true, data: result.data } : { ok: false, errors };
 }
 
-export const profileToFormValues = (p: UserProfile): ProfileFormValues => ({
+export const profileToFormValues = (p: UserProfile, fmt: (n: number) => string): ProfileFormValues => ({
   sex: p.sex,
-  age: String(p.age),
-  heightCm: String(p.heightCm).replace('.', ','),
-  weightKg: String(p.weightKg).replace('.', ','),
+  age: fmt(p.age),
+  heightCm: fmt(p.heightCm),
+  weightKg: fmt(p.weightKg),
   activityLevel: p.activityLevel,
   goal: p.goal,
 });

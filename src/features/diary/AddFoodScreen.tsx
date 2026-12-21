@@ -1,108 +1,145 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, Text, View } from 'react-native';
 
-import { formatDayLabel, toDateKey } from '@/domain/diary/dates';
-import { buildMealEntry, parseGrams, quickPortions } from '@/domain/diary/diary';
-import { MEALS, mealLabel, type MealEntry, type MealType } from '@/domain/diary/types';
-import { nutrientsForGrams } from '@/domain/foods/portion';
-import type { StoredFood } from '@/domain/foods/types';
+import { toDateKey } from '@/domain/diary/dates';
+import { buildMealEntry, editMealEntry, parseAmount, quickPortions } from '@/domain/diary/diary';
+import { MEALS, type MealEntry, type MealType } from '@/domain/diary/types';
+import { isUserFood } from '@/domain/foods/customFood';
+import { amountUnits, baseUnitOf, defaultAmount, isBaseUnit, nutrientsForGrams, toBaseAmount } from '@/domain/foods/portion';
+import type { AmountUnit, StoredFood } from '@/domain/foods/types';
+import { useRecipeDraft } from '@/features/recipes/useRecipeDraft';
+import { useI18n } from '@/i18n/useI18n';
 import { createId } from '@/lib/id';
-import { NumberField } from '@/ui/components/NumberField';
+import { Button } from '@/ui/components/Button';
+import { Chip } from '@/ui/components/Chip';
+import { FormField } from '@/ui/components/FormField';
+import { NutrientTotals } from '@/ui/components/NutrientTotals';
 import { Segmented } from '@/ui/components/Segmented';
 import { StateView } from '@/ui/components/StateView';
-import { colors, radius, spacing } from '@/ui/theme';
+import { createStyles, spacing, useTheme } from '@/ui/theme';
 
+import { backToDiary } from './backToDiary';
+import { type DiaryTarget, useDiaryTarget } from './diaryParams';
 import { useDeleteMealEntry, useMealEntry, useSaveMealEntry, useStoredFood } from './diaryQueries';
-import { useDiaryTarget } from './diaryParams';
-
-const MEAL_OPTIONS = MEALS.map((m) => ({ value: m.value, label: m.short }));
-const fmt = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
-
-/** Vuelve al diario cerrando buscador / escáner. */
-function backToDiary() {
-  if (router.canDismiss()) router.dismissAll();
-  else router.back();
-}
 
 /**
- * Añadir (`?foodId&meal&date`) o editar (`?entryId`) una entrada del diario.
+ * Elegir la cantidad de un alimento: para el diario (`?foodId&meal&date`), para una receta
+ * (`?foodId&pick=recipe`) o para editar una entrada (`?entryId`).
  * Un componente exterior carga los datos y el formulario recibe valores iniciales ya resueltos.
  */
 export function AddFoodScreen() {
+  const { t } = useI18n();
   const { foodId, entryId } = useLocalSearchParams<{ foodId?: string; entryId?: string }>();
   const target = useDiaryTarget();
   const entry = useMealEntry(entryId);
-  const food = useStoredFood(entryId ? entry.data?.foodId : foodId);
+  const food = useStoredFood(entryId ? (entry.data?.foodId ?? undefined) : foodId);
 
-  if (!foodId && !entryId) return <StateView kind="error" message="Falta el alimento a añadir." />;
+  if (!foodId && !entryId) return <StateView kind="error" message={t('diary.missingFood')} />;
   if (entry.isLoading || food.isLoading) return <StateView kind="loading" />;
   if (entry.isError || food.isError) {
     return (
       <StateView
         kind="error"
-        message="No se pudo leer el alimento del dispositivo."
+        message={t('diary.foodLoadError')}
         onRetry={() => void Promise.all([entry.refetch(), food.refetch()])}
       />
     );
   }
-  if (entryId && !entry.data) return <StateView kind="empty" message="Esta entrada ya no existe en el diario." />;
-  if (!food.data) return <StateView kind="empty" message="No encontramos este alimento en el dispositivo." />;
+  if (entryId && !entry.data) return <StateView kind="empty" message={t('diary.entryGone')} />;
+  if (!food.data) return <StateView kind="empty" message={t('diary.foodGone')} />;
 
   return (
     <PortionForm
+      // Tras editar un alimento propio cambian sus unidades: se empieza de nuevo.
+      key={`${food.data.servingG}-${food.data.baseUnit}-${food.data.servingUnit}`}
       food={food.data}
       entry={entry.data ?? undefined}
-      meal={entry.data?.meal ?? target.meal}
-      date={entry.data?.date ?? target.date}
+      target={entry.data ? { meal: entry.data.meal, date: entry.data.date } : target}
     />
   );
+}
+
+/** Cantidad inicial. Si la porción del alimento cambió desde que se registró, se muestra en g o ml. */
+function initialAmount(food: StoredFood, entry?: MealEntry): { amount: number; unit: AmountUnit } {
+  if (!entry) return defaultAmount(food);
+  const { amount, unit, grams } = entry;
+  const usable = amount && unit && amountUnits(food).includes(unit) && toBaseAmount(food, amount, unit) === grams;
+  return usable ? { amount, unit } : { amount: grams, unit: baseUnitOf(food) };
 }
 
 interface FormProps {
   food: StoredFood;
   entry?: MealEntry;
-  meal: MealType;
-  date: string;
+  target: DiaryTarget;
 }
 
-function PortionForm({ food, entry, meal: initialMeal, date }: FormProps) {
-  const portions = quickPortions(food.servingG);
-  const [gramsText, setGramsText] = useState(() => fmt(entry?.grams ?? portions[0].grams));
-  const [meal, setMeal] = useState<MealType>(initialMeal);
+function PortionForm({ food, entry, target }: FormProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t, m, num, input, day, amount: fmtAmount, unit: unitLabel, foodName, decimal } = useI18n();
+  const [initial] = useState(() => initialAmount(food, entry));
+  const [text, setText] = useState(() => input(initial.amount));
+  const [unit, setUnit] = useState<AmountUnit>(initial.unit);
+  const [meal, setMeal] = useState<MealType>(target.meal);
   const [submitted, setSubmitted] = useState(false);
   const save = useSaveMealEntry();
   const remove = useDeleteMealEntry();
+  const addIngredient = useRecipeDraft((s) => s.addIngredient);
 
-  const parsed = parseGrams(gramsText);
-  const preview = nutrientsForGrams(food.per100g, parsed.ok ? parsed.grams : 0);
-  const showError = !parsed.ok && (submitted || gramsText.trim() !== '');
+  const forRecipe = target.pick === 'recipe';
+  const base = baseUnitOf(food);
+  const units = amountUnits(food);
+  const parsed = parseAmount(text, food, unit, decimal);
+  const showError = !parsed.ok && (submitted || text.trim() !== '');
   const busy = save.isPending || remove.isPending;
 
-  const onSave = () => {
-    setSubmitted(true);
-    if (!parsed.ok || busy) return;
+  const buildEntry = (grams: number, amount: number): MealEntry => {
     const next = buildMealEntry({
       id: entry?.id ?? createId('m_'),
       food,
-      grams: parsed.grams,
+      grams,
+      amount,
+      unit,
       meal,
-      date,
+      date: target.date,
       createdAt: entry?.createdAt ?? new Date().toISOString(),
     });
-    save.mutate(next, { onSuccess: backToDiary });
+    return entry ? editMealEntry(entry, next) : next;
+  };
+  const unchanged = entry && parsed.ok && parsed.grams === entry.grams;
+
+  /** Cambiar de unidad conserva la cantidad: 2 scoops de 30 g pasan a 60 g. */
+  const onUnit = (next: AmountUnit) => {
+    if (next === unit) return;
+    if (parsed.ok) setText(input(isBaseUnit(next) ? parsed.grams : parsed.grams / (food.servingG ?? 1)));
+    setUnit(next);
+  };
+
+  const onSubmit = () => {
+    setSubmitted(true);
+    if (!parsed.ok || busy) return;
+    if (forRecipe) {
+      addIngredient(food, input(parsed.amount), unit);
+      router.dismissTo('/recipe');
+      return;
+    }
+    save.mutate(buildEntry(parsed.grams, parsed.amount), { onSuccess: backToDiary });
   };
 
   const onDelete = () => {
     if (!entry) return;
-    Alert.alert('Eliminar del diario', `¿Quitar «${entry.foodName}» de ${mealLabel(entry.meal).toLowerCase()}?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Eliminar', style: 'destructive', onPress: () => remove.mutate(entry.id, { onSuccess: backToDiary }) },
+    const body = t('diary.removeBody', { name: entry.foodName, meal: t(`meal.${entry.meal}`).toLowerCase() });
+    Alert.alert(t('diary.remove'), body, [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: () => remove.mutate(entry.id, { onSuccess: backToDiary }),
+      },
     ]);
   };
-
-  const error = save.error ?? remove.error;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -115,90 +152,94 @@ function PortionForm({ food, entry, meal: initialMeal, date }: FormProps) {
           </View>
         )}
         <View style={styles.foodInfo}>
-          <Text style={styles.foodName}>{food.name}</Text>
+          <Text style={styles.foodName}>{foodName(food)}</Text>
           <Text style={styles.muted}>
             {food.brand ? `${food.brand} · ` : ''}
-            {food.per100g.kcal} kcal / 100 g
+            {t('food.per', { kcal: num(food.per100g.kcal), unit: base })}
           </Text>
         </View>
+        {isUserFood(food) ? (
+          <Pressable
+            onPress={() => router.push({ pathname: '/custom-food', params: { foodId: food.id } })}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={t('food.editOwn')}
+          >
+            <Ionicons name="create-outline" size={24} color={colors.primary} />
+          </Pressable>
+        ) : null}
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Cantidad</Text>
+        <Text style={styles.sectionTitle}>{t('nav.amount')}</Text>
         <View style={styles.chips}>
-          {portions.map((p) => {
-            const selected = parsed.ok && parsed.grams === p.grams;
-            return (
-              <Pressable
-                key={p.label}
-                onPress={() => setGramsText(fmt(p.grams))}
-                style={[styles.chip, selected && styles.chipSelected]}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-              >
-                <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{p.label}</Text>
-              </Pressable>
-            );
-          })}
+          {quickPortions(food).map((p) => (
+            <Chip
+              key={`${p.amount}-${p.unit}`}
+              label={isBaseUnit(p.unit) ? fmtAmount(p.amount, p.unit) : `${fmtAmount(p.amount, p.unit)} (${num(p.grams)} ${base})`}
+              selected={parsed.ok && unit === p.unit && parsed.amount === p.amount}
+              onPress={() => {
+                setUnit(p.unit);
+                setText(input(p.amount));
+              }}
+            />
+          ))}
         </View>
-        <NumberField
-          label="Gramos"
-          unit="g"
-          value={gramsText}
-          onChangeText={setGramsText}
-          error={showError && !parsed.ok ? parsed.error : undefined}
+        {units.length > 1 ? (
+          <Segmented
+            options={units.map((u) => ({ value: u, label: unitLabel(u) }))}
+            value={unit}
+            onChange={onUnit}
+            accessibilityLabel={t('diary.unit')}
+          />
+        ) : null}
+        <FormField
+          label={t('diary.amountIn', { unit: unitLabel(unit, 2) })}
+          unit={parsed.ok && !isBaseUnit(unit) ? `= ${num(parsed.grams)} ${base}` : unitLabel(unit, 2)}
+          value={text}
+          onChangeText={setText}
+          error={showError && !parsed.ok ? m(parsed.error) : undefined}
           selectTextOnFocus
           returnKeyType="done"
-          onSubmitEditing={onSave}
+          onSubmitEditing={onSubmit}
         />
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Comida · {formatDayLabel(date, toDateKey(new Date()))}</Text>
-        <Segmented options={MEAL_OPTIONS} value={meal} onChange={setMeal} accessibilityLabel="Comida del día" />
-      </View>
-
-      <View style={styles.totals} accessibilityLiveRegion="polite">
-        <View style={styles.kcalBox}>
-          <Text style={styles.kcal}>{preview.kcal}</Text>
-          <Text style={styles.muted}>kcal</Text>
+      {forRecipe ? null : (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t('diary.mealDay', { day: day(target.date, toDateKey(new Date())) })}</Text>
+          <Segmented
+            options={MEALS.map((v) => ({ value: v, label: t(v === 'snack' ? 'meal.snackShort' : `meal.${v}`) }))}
+            value={meal}
+            onChange={setMeal}
+            accessibilityLabel={t('diary.meal')}
+          />
         </View>
-        <Macro label="Proteína" value={preview.proteinG} color={colors.protein} />
-        <Macro label="Carbos" value={preview.carbsG} color={colors.carbs} />
-        <Macro label="Grasa" value={preview.fatG} color={colors.fat} />
-      </View>
+      )}
 
-      {error ? <Text style={styles.error}>No se pudo guardar en el dispositivo. Inténtalo de nuevo.</Text> : null}
+      <NutrientTotals nutrients={unchanged ? entry : nutrientsForGrams(food.per100g, parsed.ok ? parsed.grams : 0)} />
 
-      <Pressable
-        onPress={onSave}
-        disabled={busy}
-        style={({ pressed }) => [styles.primary, (pressed || busy) && styles.pressed]}
-        accessibilityRole="button"
-      >
-        <Text style={styles.primaryText}>{entry ? 'Guardar cambios' : `Añadir a ${mealLabel(meal).toLowerCase()}`}</Text>
-      </Pressable>
+      {save.error || remove.error ? <Text style={styles.error}>{t('diary.saveError')}</Text> : null}
 
+      <Button
+        label={
+          forRecipe
+            ? t('recipe.addToRecipe')
+            : entry
+              ? t('common.saveChanges')
+              : t('diary.addTo', { meal: t(`meal.${meal}`).toLowerCase() })
+        }
+        onPress={onSubmit}
+        busy={busy}
+      />
       {entry ? (
-        <Pressable onPress={onDelete} disabled={busy} style={styles.danger} accessibilityRole="button">
-          <Ionicons name="trash-outline" size={18} color={colors.danger} />
-          <Text style={styles.dangerText}>Eliminar del diario</Text>
-        </Pressable>
+        <Button variant="danger" icon="trash-outline" label={t('diary.remove')} onPress={onDelete} disabled={busy} />
       ) : null}
     </ScrollView>
   );
 }
 
-function Macro({ label, value, color }: { label: string; value: number; color: string }) {
-  return (
-    <View style={styles.macro}>
-      <Text style={[styles.macroValue, { color }]}>{fmt(value)} g</Text>
-      <Text style={styles.muted}>{label}</Text>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing(4), gap: spacing(5), paddingBottom: spacing(12) },
   foodCard: { flexDirection: 'row', gap: spacing(3), alignItems: 'center' },
@@ -210,35 +251,5 @@ const styles = StyleSheet.create({
   section: { gap: spacing(3) },
   sectionTitle: { color: colors.text, fontWeight: '600', fontSize: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing(2) },
-  chip: {
-    paddingVertical: spacing(2),
-    paddingHorizontal: spacing(3),
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-  },
-  chipSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  chipText: { color: colors.text },
-  chipTextSelected: { color: colors.primary, fontWeight: '600' },
-  totals: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: radius,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing(4),
-    gap: spacing(2),
-  },
-  kcalBox: { flex: 1.2, alignItems: 'center' },
-  kcal: { color: colors.primary, fontSize: 28, fontWeight: '700' },
-  macro: { flex: 1, alignItems: 'center', gap: 2 },
-  macroValue: { fontWeight: '700', fontSize: 16 },
   error: { color: colors.danger, textAlign: 'center' },
-  primary: { backgroundColor: colors.primary, borderRadius: radius, paddingVertical: spacing(4), alignItems: 'center' },
-  pressed: { opacity: 0.7 },
-  primaryText: { color: colors.bg, fontWeight: '700', fontSize: 16 },
-  danger: { flexDirection: 'row', gap: spacing(2), justifyContent: 'center', alignItems: 'center', padding: spacing(3) },
-  dangerText: { color: colors.danger, fontWeight: '600' },
-});
+}));
