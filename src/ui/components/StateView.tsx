@@ -1,6 +1,7 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
-import { colors, radius, spacing } from '@/ui/theme';
+import { useI18n } from '@/i18n/useI18n';
+import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 interface Props {
   kind: 'loading' | 'empty' | 'error';
@@ -13,8 +14,11 @@ interface Props {
 }
 
 export function StateView({ kind, message, onRetry, compact, align = 'center' }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t } = useI18n();
   const text =
-    message ?? (kind === 'error' ? 'Algo salió mal.' : kind === 'empty' ? 'No hay datos todavía.' : undefined);
+    message ?? (kind === 'error' ? t('common.error') : kind === 'empty' ? t('common.empty') : undefined);
 
   return (
     <View
@@ -25,14 +29,14 @@ export function StateView({ kind, message, onRetry, compact, align = 'center' }:
       {text ? <Text style={[styles.text, kind === 'error' && styles.errorText]}>{text}</Text> : null}
       {kind === 'error' && onRetry ? (
         <Pressable onPress={onRetry} style={styles.retry} accessibilityRole="button">
-          <Text style={styles.retryText}>Reintentar</Text>
+          <Text style={styles.retryText}>{t('common.retry')}</Text>
         </Pressable>
       ) : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   container: { alignItems: 'center', justifyContent: 'center', gap: spacing(3), padding: spacing(6) },
   full: { flex: 1, backgroundColor: colors.bg },
   top: { justifyContent: 'flex-start', paddingTop: spacing(10) },
@@ -46,4 +50,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing(5),
   },
   retryText: { color: colors.primary, fontWeight: '600' },
-});
+}));

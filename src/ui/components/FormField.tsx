@@ -1,13 +1,16 @@
-import { StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
+import { Text, TextInput, type TextInputProps, View } from 'react-native';
 
-import { colors, radius, spacing } from '@/ui/theme';
+import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
-type Props = TextInputProps & { label: string; unit?: string; error?: string };
+/** Campo de formulario con etiqueta, unidad y error. Numérico por defecto; `keyboardType` lo cambia. */
+type Props = TextInputProps & { label?: string; unit?: string; error?: string };
 
-export function NumberField({ label, unit, error, style, ...rest }: Props) {
+export function FormField({ label, unit, error, style, ...rest }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <View style={styles.wrapper}>
-      <Text style={styles.label}>{label}</Text>
+      {label ? <Text style={styles.label}>{label}</Text> : null}
       <View style={[styles.inputRow, !!error && styles.inputError]}>
         <TextInput
           style={[styles.input, style]}
@@ -27,7 +30,7 @@ export function NumberField({ label, unit, error, style, ...rest }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   wrapper: { gap: spacing(1.5) },
   label: { color: colors.muted, fontSize: 13 },
   inputRow: {
@@ -43,4 +46,4 @@ const styles = StyleSheet.create({
   input: { flex: 1, color: colors.text, fontSize: 16, paddingVertical: spacing(3) },
   unit: { color: colors.muted, marginLeft: spacing(2) },
   error: { color: colors.danger, fontSize: 12 },
-});
+}));

@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { colors, radius, spacing } from '@/ui/theme';
+import { createStyles, radius, spacing } from '@/ui/theme';
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -17,6 +17,7 @@ interface Props<T extends string> {
 }
 
 export function Segmented<T extends string>({ options, value, onChange, accessibilityLabel, vertical }: Props<T>) {
+  const styles = useStyles();
   return (
     <View
       style={[styles.group, vertical && styles.vertical]}
@@ -43,7 +44,7 @@ export function Segmented<T extends string>({ options, value, onChange, accessib
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   group: { flexDirection: 'row', gap: spacing(2) },
   vertical: { flexDirection: 'column' },
   item: {
@@ -61,4 +62,4 @@ const styles = StyleSheet.create({
   label: { color: colors.muted, fontWeight: '600' },
   labelSelected: { color: colors.text },
   hint: { color: colors.muted, fontSize: 12, marginTop: 2 },
-});
+}));
