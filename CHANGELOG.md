@@ -1,0 +1,35 @@
+# Changelog
+
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones según [SemVer](https://semver.org/lang/es/).
+
+## [1.1.0] - 2026-12-21
+
+### Añadido
+
+- **Alimentos propios:** nombre, marca opcional, porción en gramos, mililitros, unidad o scoop (con su peso) y valores por 100 g/ml o por ración. Aparecen los primeros en el buscador, junto con tus favoritos, y siguen disponibles sin conexión.
+- **Recetas y presets:** combinan alimentos de la API, propios y agua, cada uno en su unidad. Macros totales y por ración automáticos. Se añaden al diario en un toque o escaladas (0,5×, 1×, 1,5×, 2× o una cantidad a medida), con ajuste puntual de cada ingrediente.
+- **Copia en el diario:** cada receta registrada guarda sus ingredientes, cantidades y valores. Editar o borrar la receta no cambia el historial.
+- **Duplicar comidas:** un botón por comida y otro para el día entero copian el último día con registros (normalmente ayer), con opción de deshacer.
+- **Cantidades por unidad:** los alimentos con porción conocida se registran también por raciones, unidades o scoops.
+- **Idioma:** español e inglés, con detección inicial del idioma del sistema. Cambian textos, fechas, decimales y nombres del catálogo.
+- **Apariencia:** tema claro, oscuro o del sistema y cinco colores de acento, todos con contraste WCAG AA comprobado en los tests.
+- **Ajustes** (desde Perfil): idioma, tema, acento y copia de seguridad.
+- **Copia de seguridad:** exportar todos los datos a un archivo JSON e importarlos. La importación se valida antes y es todo o nada.
+
+### Cambiado
+
+- **Entrenos:** el peso y las repeticiones que la v1.0.0 ya precargaba siguen ahora serie a serie lo que hiciste la última vez, y se actualizan al añadir cada una.
+- Cambiar de comida una entrada del diario sin tocar la cantidad conserva sus nutrientes, aunque el alimento se haya actualizado.
+- El dominio ya no contiene textos: devuelve claves que traduce la interfaz.
+
+### Migración de datos
+
+- Esquema SQLite v4 → v5, automático al abrir la app. Es una transacción: si algo falla, los datos quedan como estaban. Antes de migrar se guarda una copia local (`nutrifit-backup-v4.db`).
+- No se pierde nada de la v1.0.0: diario, favoritos, entrenos, hábitos y perfil se conservan.
+
+## [1.0.0] - 2026-12-21
+
+Primera versión: perfil y calculadora, buscador de alimentos con modo offline, diario, escáner, suplementación orientativa, entrenos, hábitos con racha, resumen semanal y datos de ejemplo.
+
+[1.1.0]: https://github.com/Maykel9600/nutri-fit-mobile/releases/tag/v1.1.0
+[1.0.0]: https://github.com/Maykel9600/nutri-fit-mobile/releases/tag/v1.0.0-preview

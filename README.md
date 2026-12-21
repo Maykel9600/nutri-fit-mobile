@@ -16,8 +16,16 @@ App móvil (Android e iOS) de **nutrición, suplementación orientativa, entrena
 | 6 | Resumen semanal y datos demo | ✅ |
 | 7 | QA, capturas, APK de preview | ✅ |
 
+La versión actual es la **1.1.0**: los cambios de cada versión están en el [CHANGELOG](CHANGELOG.md).
+
 ## Funcionalidades
 
+- **Alimentos propios:** nombre, marca opcional, porción en g, ml, unidad o scoop (con su peso) y valores por 100 g/ml o por ración. Salen los primeros en el buscador, también sin conexión.
+- **Recetas y presets:** varios ingredientes, cada uno en su unidad, con macros totales y por ración. Se añaden en un toque o escaladas (0,5×, 1×, 1,5×, 2× o a medida), y se puede ajustar un ingrediente solo para ese registro. El diario guarda una copia completa: editar la receta no cambia el historial.
+- **Duplicar comidas:** copia una comida o el día entero desde el último día con registros, con «Deshacer».
+- **Español e inglés:** se detecta el idioma del sistema y se puede cambiar en Ajustes. Números, fechas y unidades siguen el idioma.
+- **Tema claro, oscuro o del sistema** y cinco colores de acento. Se leen antes del primer render, así que la app no se pinta con el tema equivocado (la pantalla de carga nativa sí sigue siempre el tema del sistema).
+- **Copia de seguridad:** exporta e importa todos los datos en JSON desde Ajustes.
 - **Perfil y calculadora:** TMB con Mifflin-St Jeor, TDEE por nivel de actividad y reparto de macros según objetivo (definición −20 %, mantenimiento, volumen +10 %). Vista previa en vivo mientras se escribe, validación con mensajes claros y coma decimal.
 - **Salvaguardas:** suelo calórico orientativo, peso de referencia para la proteína con IMC ≥ 30 y avisos para menores de edad.
 - **Suplementación orientativa:** proteína diaria, creatina monohidrato, cafeína (con tope de 400 mg/día) e hidratación, con dosis, momento, nivel de evidencia y precauciones. Pantalla propia con aviso médico siempre visible, registro de la creatina de hoy (con su racha) y progreso del agua.
@@ -28,7 +36,7 @@ App móvil (Android e iOS) de **nutrición, suplementación orientativa, entrena
 - **Diario de comidas:** desayuno, comida, merienda y cena con totales del día frente a tus objetivos (kcal, proteína, carbohidratos y grasa), navegación por días y aviso al pasarte del objetivo. Cada entrada se puede editar (cantidad o comida) o eliminar con confirmación.
 - **Añadir alimentos:** cantidades rápidas (ración de la fuente, 50–200 g) o gramos a mano con coma decimal y validación (1–2000 g), con vista previa de nutrientes. Los «usados recientemente» aparecen al abrir el buscador.
 - **Escáner de código de barras:** `expo-camera` (EAN-13, EAN-8, UPC-A y UPC-E), permiso explicado antes de pedirlo, linterna y opción de escribir el código si no hay cámara o el producto no está en la base.
-- **Tracker de entrenamientos:** catálogo de 28 ejercicios por grupo muscular (búsqueda sin tildes y filtro), ejercicios propios con validación de duplicados, y series de peso × repeticiones (o minutos en cardio) con coma decimal y validación. El peso se precarga con lo que hiciste la última vez («hoy: 3 × 8 · 60 kg»).
+- **Tracker de entrenamientos:** catálogo de 28 ejercicios por grupo muscular (búsqueda sin tildes y filtro), ejercicios propios con validación de duplicados, y series de peso × repeticiones (o minutos en cardio) con coma decimal y validación. El peso y las repeticiones de cada serie se precargan con los de la última vez.
 - **Récords y métricas:** 1RM estimado (Epley) para detectar récords personales frente al historial, volumen total, duración, entrenos y series de la semana. «Repetir último» copia el entreno anterior como punto de partida. Al terminar, se marca solo el hábito «Entreno completado»; si borras el único entreno completado del día, se desmarca.
 - **Resumen semanal:** navegación por semanas (de lunes a domingo), KPIs de media de kcal y proteína frente al objetivo, entrenos con volumen y días con hábitos cumplidos. Incluye un gráfico de barras de kcal por día con línea de objetivo (al tocar una barra se ve el detalle de ese día), una tabla día a día como vista accesible y hasta 4 conclusiones accionables (por ejemplo, el volumen frente a la semana anterior). Las medias solo cuentan días cerrados con registros: un día sin apuntar no es un día de 0 kcal, y hoy aparece «en curso» sin penalizar. Acceso desde la pestaña «Hoy».
 - **Datos de ejemplo:** desde Perfil se cargan 13 días deterministas (semilla fija) de comidas escaladas a tu objetivo, 4 entrenos por semana con sobrecarga progresiva y hábitos realistas. Nunca pisan tus datos: se saltan los días que ya tienen registros, y se quitan con un botón (los ids `demo-*` y `is_demo` permiten borrar solo lo generado).
@@ -55,25 +63,31 @@ src/
 ├─ data/
 │  ├─ db/          Cliente SQLite y migraciones
 │  ├─ repositories/ Acceso a datos (SQLite / APIs) detrás de interfaces
-│  └─ api/         Clientes HTTP de Open Food Facts y USDA + mappers con tests
-├─ ui/             Tema y componentes reutilizables
+│  ├─ api/         Clientes HTTP de Open Food Facts y USDA + mappers con tests
+│  └─ backup/      Exportar e importar los datos en JSON
+├─ i18n/           Diccionarios ES/EN tipados y formatos de números, fechas y unidades
+├─ state/          Ajustes (idioma, tema, acento) persistidos
+├─ ui/             Design tokens, temas y componentes reutilizables
 └─ lib/            Utilidades y variables de entorno
 ```
 
 **Regla de dependencias:** `app → features → (domain | data)`, `data → domain` y `domain → nada`. Las pantallas nunca llaman a `fetch` ni a SQL directamente.
 
-### Modelo de datos (SQLite, migraciones v1–v4)
+### Modelo de datos (SQLite, migraciones v1–v5)
 
 | Tabla | Propósito |
 |---|---|
 | `profile` | Perfil del usuario (una sola fila) |
-| `foods` | Alimentos cacheados de OFF / USDA / propios, valores por 100 g, favoritos y recientes |
+| `foods` | Alimentos cacheados de OFF / USDA / propios, valores por 100 g o ml, favoritos y recientes. La v5 añade la unidad de la porción y `archived` (borrar un alimento propio lo oculta, sin romper el historial) |
 | `search_cache` | Búsqueda (fuente + texto + página) → ids de alimentos y si hay más páginas (TTL 24 h, modo offline). La v2 añade `source`, `query`, `page` y `has_more` |
-| `meal_entries` | Diario por día local (`YYYY-MM-DD`) y comida; guarda una copia de los macros de esa cantidad para que el histórico no cambie si el alimento se actualiza |
+| `meal_entries` | Diario por día local (`YYYY-MM-DD`) y comida; guarda una copia de los macros de esa cantidad para que el histórico no cambie si el alimento se actualiza. La v5 añade la cantidad tal como se escribió y `snapshot`, la copia en JSON de una receta con todos sus ingredientes |
+| `recipes`, `recipe_ingredients` | Recetas (v5): raciones e ingredientes que apuntan a `foods`, en su unidad y en la unidad base |
 | `exercises`, `workout_sessions`, `workout_sets` | Entrenamientos: catálogo base + ejercicios propios (v3), sesiones con inicio/fin y series |
 | `habits`, `habit_logs` | Hábitos genéricos (booleanos o de cantidad) y su registro diario. La v4 añade `is_demo` (si editas un día demo, el registro pasa a ser tuyo) y un índice `(date, kcal)` en `meal_entries` para los totales por rango |
 
-Los objetivos de calorías y macros no se guardan: se calculan desde el perfil con funciones puras.
+Los objetivos de calorías y macros no se guardan: se calculan desde el perfil con funciones puras. Idioma, tema y acento se guardan aparte, en `expo-sqlite/kv-store`, que se puede leer de forma síncrona al arrancar.
+
+**Migraciones:** cada una es una transacción y, antes de actualizar una base con datos, se copia a `nutrifit-backup-v<versión>.db`. `migrateV5.test.ts` crea una base de la v1.0.0 en SQLite real y comprueba que la v5 conserva todas las filas.
 
 ## APIs
 
@@ -91,7 +105,7 @@ Notas:
 
 ## Cómo ejecutarlo
 
-Requisitos: Node 20+ y, para Android, Android Studio con un emulador. En iOS sin Mac, usa Expo Go en un iPhone o un build de EAS.
+Requisitos: Node 22.13+ y, para Android, Android Studio con un emulador. En iOS sin Mac, usa Expo Go en un iPhone o un build de EAS.
 
 ```bash
 npm install
@@ -145,7 +159,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ### Calidad
 
 ```bash
-npm test             # tests unitarios (dominio, validación, migraciones, mappers y repositorio)
+npm test             # unitarios y de integración con SQLite real (Node 22.13+)
 npm run typecheck    # TypeScript
 npm run lint         # ESLint (config de Expo)
 ```
@@ -165,6 +179,12 @@ Tomadas del APK de release en un emulador Android (Pixel, API 36) con los datos 
 | Resumen semanal | Suplementación | Perfil |
 |---|---|---|
 | <img src="docs/screenshots/08-resumen-semanal.png" width="240" alt="Resumen semanal con gráfico de calorías por día y objetivo"> | <img src="docs/screenshots/09-suplementos.png" width="240" alt="Pauta orientativa de suplementación con aviso médico"> | <img src="docs/screenshots/04-perfil.png" width="240" alt="Calculadora de perfil con TMB, TDEE y macros"> |
+
+**Novedades de la 1.1.0** (tema claro, acentos e inglés):
+
+| Añadir una receta | Ajustes | Diario en inglés |
+|---|---|---|
+| <img src="docs/screenshots/10-receta.png" width="240" alt="Receta escalada a 1,5 raciones con ajuste de cada ingrediente"> | <img src="docs/screenshots/11-ajustes.png" width="240" alt="Ajustes de idioma, tema, color de acento y copia de seguridad"> | <img src="docs/screenshots/12-diario-en.png" width="240" alt="Diario en inglés con tema oscuro, acento rosa y botones para copiar comidas"> |
 
 ## Aviso
 
