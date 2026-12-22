@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { addDays, toDateKey } from '@/domain/diary/dates';
@@ -12,6 +13,7 @@ import { useProfileStore } from '@/features/profile/useProfileStore';
 import { useI18n } from '@/i18n/useI18n';
 import { Button } from '@/ui/components/Button';
 import { StateView } from '@/ui/components/StateView';
+import { reflow, rowEnter, rowExit, toastEnter, toastExit } from '@/ui/motion';
 import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 import { DailyTotalsCard } from './DailyTotalsCard';
@@ -86,37 +88,47 @@ export function DiaryScreen() {
       ) : day.isError ? (
         <StateView kind="error" message={t('diary.loadError')} onRetry={() => void day.refetch()} />
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          <DailyTotalsCard totals={totals} targets={targets} />
-          {day.data.length === 0 ? (
-            <Text style={styles.emptyHint}>
-              {t(date === today ? 'diary.emptyToday' : 'diary.emptyDay')}
-            </Text>
-          ) : null}
-          {groups.map((g) => (
-            <MealSection
-              key={g.meal}
-              group={g}
-              date={date}
-              copyFrom={lastDates[g.meal]}
-              onCopy={(from) => copy.mutate({ from, to: date, meal: g.meal })}
-              busy={copy.isPending}
-            />
-          ))}
-          {lastDay ? (
-            <Button
-              variant="secondary"
-              icon="copy-outline"
-              label={t('diary.copyDay', { day: dayShort(lastDay, today).toLowerCase() })}
-              onPress={() => copy.mutate({ from: lastDay, to: date })}
-              busy={copy.isPending}
-            />
-          ) : null}
-        </ScrollView>
+        // Solo se animan los cambios del día que se está viendo, no el cambio de día.
+        <LayoutAnimationConfig key={date} skipEntering skipExiting>
+          <ScrollView contentContainerStyle={styles.content}>
+            <DailyTotalsCard totals={totals} targets={targets} />
+            {day.data.length === 0 ? (
+              <Text style={styles.emptyHint}>
+                {t(date === today ? 'diary.emptyToday' : 'diary.emptyDay')}
+              </Text>
+            ) : null}
+            {groups.map((g) => (
+              <MealSection
+                key={g.meal}
+                group={g}
+                date={date}
+                copyFrom={lastDates[g.meal]}
+                onCopy={(from) => copy.mutate({ from, to: date, meal: g.meal })}
+                busy={copy.isPending}
+              />
+            ))}
+            {lastDay ? (
+              <Animated.View layout={reflow}>
+                <Button
+                  variant="secondary"
+                  icon="copy-outline"
+                  label={t('diary.copyDay', { day: dayShort(lastDay, today).toLowerCase() })}
+                  onPress={() => copy.mutate({ from: lastDay, to: date })}
+                  busy={copy.isPending}
+                />
+              </Animated.View>
+            ) : null}
+          </ScrollView>
+        </LayoutAnimationConfig>
       )}
 
       {copiedIds || copy.isError || undo.isError ? (
-        <View style={styles.snackbar} accessibilityLiveRegion="polite">
+        <Animated.View
+          entering={toastEnter}
+          exiting={toastExit}
+          style={styles.snackbar}
+          accessibilityLiveRegion="polite"
+        >
           <Text style={styles.snackbarText}>
             {copiedIds ? t('diary.copied', { n: copiedIds.length }) : t('diary.copyError')}
           </Text>
@@ -130,7 +142,7 @@ export function DiaryScreen() {
               <Text style={styles.snackbarAction}>{t('common.undo')}</Text>
             </Pressable>
           ) : null}
-        </View>
+        </Animated.View>
       ) : null}
     </SafeAreaView>
   );
@@ -154,7 +166,7 @@ function MealSection({ group, date, copyFrom, onCopy, busy }: MealSectionProps) 
   const label = t(`meal.${group.meal satisfies MealType}`);
 
   return (
-    <View style={styles.section}>
+    <Animated.View layout={reflow} style={styles.section}>
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>{label}</Text>
         {group.entries.length > 0 ? <Text style={styles.sectionKcal}>{int(group.totals.kcal)} kcal</Text> : null}
@@ -182,9 +194,11 @@ function MealSection({ group, date, copyFrom, onCopy, busy }: MealSectionProps) 
         </Pressable>
       </View>
       {group.entries.map((e) => (
-        <EntryRow key={e.id} entry={e} />
+        <Animated.View key={e.id} entering={rowEnter} exiting={rowExit}>
+          <EntryRow entry={e} />
+        </Animated.View>
       ))}
-    </View>
+    </Animated.View>
   );
 }
 

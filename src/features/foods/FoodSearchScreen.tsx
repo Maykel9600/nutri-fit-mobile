@@ -24,6 +24,7 @@ import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 import { foodErrorMessage } from './errorMessage';
 import { FoodRow } from './FoodRow';
+import { FoodRowsSkeleton } from './FoodRowSkeleton';
 import { useCustomFoods, useFavoriteFoods, useFoodSearch, useRecentQueries, useToggleFavorite } from './foodQueries';
 
 const SOURCE_NAME = foodRepository.source === 'off' ? 'Open Food Facts' : 'USDA FoodData Central';
@@ -189,7 +190,7 @@ function Results({
     return (
       <>
         {recipeRows}
-        <StateView kind="loading" align="top" message={t('search.searching', { source: SOURCE_NAME })} />
+        <FoodRowsSkeleton label={t('search.searching', { source: SOURCE_NAME })} />
       </>
     );
   }

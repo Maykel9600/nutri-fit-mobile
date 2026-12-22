@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { toDateKey } from '@/domain/diary/dates';
@@ -17,6 +17,8 @@ import { useWeeklySummary } from '@/features/summary/summaryQueries';
 import { useActiveWorkout, useWorkoutHistory } from '@/features/workouts/workoutQueries';
 import type { I18n } from '@/i18n/i18n';
 import { useI18n } from '@/i18n/useI18n';
+import { Button } from '@/ui/components/Button';
+import { Touchable } from '@/ui/components/Touchable';
 import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 /** Progreso del día (nutrición, hábitos y entreno) y acceso al resumen semanal. */
@@ -54,17 +56,15 @@ export default function TodayTab() {
         <Text style={styles.title} accessibilityRole="header">
           {t('nav.today')}
         </Text>
-        <DailyTotalsCard totals={totals} targets={targets} />
-        <Pressable
+        <DailyTotalsCard totals={totals} targets={targets} ring />
+        <Button
+          icon="add"
+          label={t('diary.addTo', { meal: t(`meal.${meal}`).toLowerCase() })}
           onPress={() => router.push({ pathname: '/food-search', params: { meal, date } })}
-          style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-          accessibilityRole="button"
-        >
-          <Text style={styles.buttonText}>{t('diary.addTo', { meal: t(`meal.${meal}`).toLowerCase() })}</Text>
-        </Pressable>
-        <Pressable
+        />
+        <Touchable
           onPress={() => router.navigate('/habits')}
-          style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+          style={styles.card}
           accessibilityRole="button"
           accessibilityLabel={t('today.a11y.habits', { done: habitsToday.done, total: habitsToday.total, streak })}
         >
@@ -77,10 +77,10 @@ export default function TodayTab() {
             <Text style={styles.muted}>{t('today.streak', { n: streak })}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-        </Pressable>
-        <Pressable
+        </Touchable>
+        <Touchable
           onPress={() => router.push('/supplements')}
-          style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+          style={styles.card}
           accessibilityRole="button"
         >
           <Ionicons name="flask-outline" size={26} color={colors.protein} />
@@ -89,14 +89,14 @@ export default function TodayTab() {
             <Text style={styles.muted}>{t('today.supplements')}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-        </Pressable>
-        <Pressable
+        </Touchable>
+        <Touchable
           onPress={() =>
             active.data
               ? router.push({ pathname: '/workout/[id]', params: { id: active.data.id } })
               : router.navigate('/train')
           }
-          style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+          style={styles.card}
           accessibilityRole="button"
         >
           <Ionicons
@@ -109,10 +109,10 @@ export default function TodayTab() {
             <Text style={styles.muted}>{workoutSubtitle}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-        </Pressable>
-        <Pressable
+        </Touchable>
+        <Touchable
           onPress={() => router.push('/weekly')}
-          style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+          style={styles.card}
           accessibilityRole="button"
         >
           <Ionicons name="stats-chart-outline" size={26} color={colors.primary} />
@@ -121,7 +121,7 @@ export default function TodayTab() {
             <Text style={styles.muted}>{weeklyLine(i18n, weekly.week, weekly.previous)}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-        </Pressable>
+        </Touchable>
       </ScrollView>
     </SafeAreaView>
   );
@@ -131,9 +131,6 @@ const useStyles = createStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing(4), gap: spacing(4), paddingBottom: spacing(10) },
   title: { color: colors.text, fontSize: 28, fontWeight: '700' },
-  button: { backgroundColor: colors.primary, borderRadius: radius, paddingVertical: spacing(4), alignItems: 'center' },
-  pressed: { opacity: 0.8 },
-  buttonText: { color: colors.onPrimary, fontWeight: '700', fontSize: 16 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
