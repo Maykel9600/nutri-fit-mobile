@@ -2,7 +2,7 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones según [SemVer](https://semver.org/lang/es/).
 
-## [1.2.0] - Sin publicar
+## [1.2.0] - 2026-12-22
 
 ### Añadido
 
@@ -49,5 +49,6 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 Primera versión: perfil y calculadora, buscador de alimentos con modo offline, diario, escáner, suplementación orientativa, entrenos, hábitos con racha, resumen semanal y datos de ejemplo.
 
+[1.2.0]: https://github.com/Maykel9600/nutri-fit-mobile/releases/tag/v1.2.0
 [1.1.0]: https://github.com/Maykel9600/nutri-fit-mobile/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Maykel9600/nutri-fit-mobile/releases/tag/v1.0.0-preview
