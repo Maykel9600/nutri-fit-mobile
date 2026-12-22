@@ -4,20 +4,20 @@ const config: ExpoConfig = {
   name: 'NutriFit',
   slug: 'nutrifit',
   scheme: 'nutrifit',
-  version: '1.1.0',
+  version: '1.2.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
   ios: {
     bundleIdentifier: 'com.nutrifit.app',
-    buildNumber: '2',
+    buildNumber: '3',
     supportsTablet: false,
   },
   android: {
     package: 'com.nutrifit.app',
-    versionCode: 2,
+    versionCode: 3,
     adaptiveIcon: {
-      backgroundColor: '#0F1115',
+      backgroundColor: '#13683B',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
@@ -35,8 +35,10 @@ const config: ExpoConfig = {
       'expo-splash-screen',
       {
         // Los fondos de los temas claro y oscuro (src/ui/theme/tokens.ts).
+        image: './assets/splash-icon.png',
+        imageWidth: 180,
         backgroundColor: '#F4F6F8',
-        dark: { backgroundColor: '#0F1115' },
+        dark: { image: './assets/splash-icon-dark.png', backgroundColor: '#0F1115' },
       },
     ],
     [
