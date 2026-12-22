@@ -8,9 +8,10 @@ import { useTheme } from '@/ui/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-function tabIcon(name: IconName) {
-  function TabIcon({ color, size }: { color: ColorValue; size: number }) {
-    return <Ionicons name={name} color={typeof color === 'string' ? color : undefined} size={size} />;
+/** Relleno en la pestaña activa: se distingue también sin el color. */
+function tabIcon(name: IconName, active: IconName) {
+  function TabIcon({ color, size, focused }: { color: ColorValue; size: number; focused: boolean }) {
+    return <Ionicons name={focused ? active : name} color={typeof color === 'string' ? color : undefined} size={size} />;
   }
   return TabIcon;
 }
@@ -28,11 +29,11 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.muted,
       }}
     >
-      <Tabs.Screen name="today" options={{ title: t('nav.today'), tabBarIcon: tabIcon('today-outline') }} />
-      <Tabs.Screen name="diary" options={{ title: t('nav.diary'), tabBarIcon: tabIcon('restaurant-outline') }} />
-      <Tabs.Screen name="train" options={{ title: t('nav.workout'), tabBarIcon: tabIcon('barbell-outline') }} />
-      <Tabs.Screen name="habits" options={{ title: t('nav.habits'), tabBarIcon: tabIcon('checkbox-outline') }} />
-      <Tabs.Screen name="profile" options={{ title: t('nav.profile'), tabBarIcon: tabIcon('person-outline') }} />
+      <Tabs.Screen name="today" options={{ title: t('nav.today'), tabBarIcon: tabIcon('today-outline', 'today') }} />
+      <Tabs.Screen name="diary" options={{ title: t('nav.diary'), tabBarIcon: tabIcon('restaurant-outline', 'restaurant') }} />
+      <Tabs.Screen name="train" options={{ title: t('nav.workout'), tabBarIcon: tabIcon('barbell-outline', 'barbell') }} />
+      <Tabs.Screen name="habits" options={{ title: t('nav.habits'), tabBarIcon: tabIcon('checkbox-outline', 'checkbox') }} />
+      <Tabs.Screen name="profile" options={{ title: t('nav.profile'), tabBarIcon: tabIcon('person-outline', 'person') }} />
     </Tabs>
   );
 }

@@ -1,10 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
-import { ActivityIndicator, Pressable, type PressableProps, Text } from 'react-native';
+import { ActivityIndicator, type PressableProps, Text } from 'react-native';
 
 import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
-interface Props extends Omit<PressableProps, 'style' | 'children'> {
+import { Touchable } from './Touchable';
+
+interface Props extends Omit<PressableProps, 'style' | 'children' | 'onPressIn' | 'onPressOut'> {
   label: string;
   variant?: 'primary' | 'secondary' | 'danger';
   icon?: ComponentProps<typeof Ionicons>['name'];
@@ -18,9 +20,10 @@ export function Button({ label, variant = 'primary', icon, busy, disabled, ...re
   const inactive = disabled || busy;
 
   return (
-    <Pressable
+    <Touchable
       disabled={inactive}
-      style={({ pressed }) => [styles.base, styles[variant], (pressed || inactive) && styles.dimmed]}
+      style={[styles.base, styles[variant]]}
+      dimmed={inactive}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!inactive, busy: !!busy }}
       {...rest}
@@ -28,7 +31,7 @@ export function Button({ label, variant = 'primary', icon, busy, disabled, ...re
       {busy ? <ActivityIndicator size="small" color={color} /> : null}
       {icon && !busy ? <Ionicons name={icon} size={18} color={color} /> : null}
       <Text style={[styles.label, { color }]}>{label}</Text>
-    </Pressable>
+    </Touchable>
   );
 }
 
@@ -45,6 +48,5 @@ const useStyles = createStyles((colors) => ({
   primary: { backgroundColor: colors.primary },
   secondary: { borderWidth: 1, borderColor: colors.primary },
   danger: {},
-  dimmed: { opacity: 0.6 },
   label: { fontWeight: '700', fontSize: 16, flexShrink: 1, textAlign: 'center' },
 }));
