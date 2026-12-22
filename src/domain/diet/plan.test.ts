@@ -5,7 +5,7 @@ import { getI18n } from '@/i18n/i18n';
 
 import { BASIC_FOODS, BASIC_PREFIX } from './basicFoods';
 import { buildCatalog } from './engine';
-import { explainItem, findSwaps, itemAmount, itemNutrients, planEntries, withAmount } from './plan';
+import { explainItem, findSwaps, itemAmount, itemId, itemNutrients, planEntries, withAmount } from './plan';
 import type { FoodRole, PlanFood, PlanRecipe } from './types';
 
 const basic = (id: string, role: FoodRole, grams: number): PlanFood => ({
@@ -46,6 +46,12 @@ describe('sustituir', () => {
     expect(left).not.toContain(`${BASIC_PREFIX}turkey`);
     expect(left).not.toContain(chicken.food.id);
   });
+  it('en el desayuno no empieza por pasta: primero lo que encaja en esa comida', () => {
+    const list = swaps(basic('oats', 'carb', 80), { meal: 'breakfast' });
+    const fits = list.map((s) => catalog.foods.find((c) => c.food.id === itemId(s.item))!.meals.includes('breakfast'));
+    expect(fits[0]).toBe(true);
+    expect(fits).toEqual([...fits].sort((a, b) => Number(b) - Number(a)));
+  });
   it('respeta los filtros', () => {
     const list = swaps(chicken, { exclusions: ['vegetarian'] });
     expect(list.length).toBeGreaterThan(0);
@@ -73,6 +79,8 @@ describe('cantidades y explicación', () => {
   });
   it('dice el papel y lo que aporta, con datos ciertos', () => {
     const { m } = getI18n('es');
+    const half: PlanRecipe = { kind: 'recipe', role: 'recipe', recipe: recipe('batido', 200), portions: 0.5 };
+    expect(explainItem(half, 'cut').map(m)).toContain('11 g de proteína');
     const text = (item: PlanFood, goal: 'cut' | 'bulk') => explainItem(item, goal).map(m);
     expect(text(basic('chicken', 'protein', 200), 'cut')).toEqual(['Fuente de proteína', 'muy magra', '62 g de proteína']);
     expect(text(basic('lentils', 'carb', 200), 'cut')).toEqual(['Base de carbohidratos', 'sacia: 16 g de fibra']);

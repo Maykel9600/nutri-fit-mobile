@@ -43,7 +43,7 @@ export function isOffTarget(totals: PortionNutrients, targets: MacroTargets): bo
 export function explainItem(item: PlanItem, goal: Goal): Msg[] {
   const role = msg(`diet.role.${item.role}`);
   if (item.kind === 'recipe') {
-    const n = recipePerServing(item.recipe);
+    const n = itemNutrients(item);
     return n.kcal > 0 && (n.proteinG * 4) / n.kcal >= 0.25 ? [role, msg('diet.why.protein', { n: n.proteinG })] : [role];
   }
   const { per100g } = item.food;
@@ -76,7 +76,8 @@ const closest = (options: readonly number[], value: number) =>
 
 /**
  * Equivalentes de un elemento: mismo papel y cantidad ajustada para igualar la proteína (si es una
- * fuente proteica) o las kcal (el resto). Ordenados por parecido de macros.
+ * fuente proteica) o las kcal (el resto). Primero los que encajan en esa comida (`meal`) y, dentro de
+ * cada grupo, por parecido de macros.
  */
 export function findSwaps(
   item: PlanItem,
@@ -86,11 +87,23 @@ export function findSwaps(
     exclusions: DietPrefs['exclusions'];
     /** Lo que ya hay en esa comida no se ofrece otra vez. */
     exclude: readonly string[];
+    meal?: MealType;
     limit?: number;
   },
 ): Swap[] {
   const original = itemNutrients(item);
   const skip = new Set([...input.exclude, itemId(item)]);
+
+  const { meal } = input;
+  const fits = new Set(
+    [
+      ...input.foods.map((c) => ({ id: c.food.id, meals: c.meals })),
+      ...input.recipes.map((c) => ({ id: c.recipe.id, meals: c.meals })),
+    ]
+      .filter((c) => !meal || c.meals.includes(meal))
+      .map((c) => c.id),
+  );
+  const misfit = (s: Swap) => (fits.has(itemId(s.item)) ? 0 : 1);
 
   const candidates: PlanItem[] =
     item.kind === 'recipe'
@@ -123,7 +136,12 @@ export function findSwaps(
       };
       return { item: candidate, nutrients: n, delta };
     })
-    .sort((a, b) => distance(a.delta) - distance(b.delta) || itemId(a.item).localeCompare(itemId(b.item)))
+    .sort(
+      (a, b) =>
+        misfit(a) - misfit(b) ||
+        distance(a.delta) - distance(b.delta) ||
+        itemId(a.item).localeCompare(itemId(b.item)),
+    )
     .slice(0, input.limit ?? 12);
 }
 

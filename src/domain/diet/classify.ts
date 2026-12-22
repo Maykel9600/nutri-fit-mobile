@@ -97,7 +97,7 @@ function limits(food: Food, role: FoodRole): [min: number, max: number, step: nu
     case 'protein':
       if (kcal >= 300) return [20, 60, 5];
       if (proteinG < 14 && fatG < 8) return [100, 300, 25];
-      return energyShares(food).fat > 0.5 ? [60, 200, 10] : [80, 280, 10];
+      return energyShares(food).fat > 0.5 ? [60, 200, 10] : [60, 280, 10];
     case 'carb':
       if (kcal >= 200) return [20, 120, 5];
       return fiberG >= 6 ? [60, 250, 10] : [60, 350, 10]; // legumbres: raciones más contenidas

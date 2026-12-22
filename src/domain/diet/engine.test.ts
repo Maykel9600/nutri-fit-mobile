@@ -144,6 +144,15 @@ describe('plan', () => {
     expect(bad).toEqual([]);
   });
 
+  it('tampoco sobra mucha proteína', () => {
+    for (const goal of GOALS) {
+      for (let variant = 0; variant < 10; variant++) {
+        const { plan, targets } = run({ goal, variant });
+        expect(planTotals(plan).proteinG).toBeLessThanOrEqual(targets.proteinG * 1.12);
+      }
+    }
+  });
+
   it('en volumen la grasa no se dispara', () => {
     for (let variant = 0; variant < 10; variant++) {
       const { plan, targets } = run({ goal: 'bulk', variant });

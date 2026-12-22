@@ -16,10 +16,11 @@ App móvil (Android e iOS) de **nutrición, suplementación orientativa, entrena
 | 6 | Resumen semanal y datos demo | ✅ |
 | 7 | QA, capturas, APK de preview | ✅ |
 
-La versión actual es la **1.2.0**: los cambios de cada versión están en el [CHANGELOG](CHANGELOG.md).
+La versión actual es la **1.3.0**: los cambios de cada versión están en el [CHANGELOG](CHANGELOG.md).
 
 ## Funcionalidades
 
+- **Plan de comidas orientativo:** reparte el objetivo del perfil en 3–5 comidas (definición, mantenimiento o volumen) con alimentos propios, recetas, favoritos, cacheados y 53 básicos incluidos. Explica qué aporta cada alimento, permite sustituirlo por un equivalente de macros, fijar comidas o recetas, filtrar (sin gluten, sin lactosa, vegetariano) y pasar una comida o el día al diario ajustando cantidades. Es determinista y funciona sin conexión ([diseño](docs/v1.3.0-plan.md)).
 - **Alimentos propios:** nombre, marca opcional, porción en g, ml, unidad o scoop (con su peso) y valores por 100 g/ml o por ración. Salen los primeros en el buscador, también sin conexión.
 - **Recetas y presets:** varios ingredientes, cada uno en su unidad, con macros totales y por ración. Se añaden en un toque o escaladas (0,5×, 1×, 1,5×, 2× o a medida), y se puede ajustar un ingrediente solo para ese registro. El diario guarda una copia completa: editar la receta no cambia el historial.
 - **Duplicar comidas:** copia una comida o el día entero desde el último día con registros, con «Deshacer».
@@ -74,7 +75,7 @@ src/
 
 **Regla de dependencias:** `app → features → (domain | data)`, `data → domain` y `domain → nada`. Las pantallas nunca llaman a `fetch` ni a SQL directamente.
 
-### Modelo de datos (SQLite, migraciones v1–v5)
+### Modelo de datos (SQLite, migraciones v1–v6)
 
 | Tabla | Propósito |
 |---|---|
@@ -83,12 +84,13 @@ src/
 | `search_cache` | Búsqueda (fuente + texto + página) → ids de alimentos y si hay más páginas (TTL 24 h, modo offline). La v2 añade `source`, `query`, `page` y `has_more` |
 | `meal_entries` | Diario por día local (`YYYY-MM-DD`) y comida; guarda una copia de los macros de esa cantidad para que el histórico no cambie si el alimento se actualiza. La v5 añade la cantidad tal como se escribió y `snapshot`, la copia en JSON de una receta con todos sus ingredientes |
 | `recipes`, `recipe_ingredients` | Recetas (v5): raciones e ingredientes que apuntan a `foods`, en su unidad y en la unidad base |
+| `diet_prefs`, `diet_plan_meals`, `diet_plan_items` | Plan de comidas (v6): fase, número de comidas y filtros; comidas y elementos del plan, que apuntan a `foods` o `recipes`. La v6 añade también la aptitud dietética en `foods` (nulo = no consta) y `pinned` en `recipes` |
 | `exercises`, `workout_sessions`, `workout_sets` | Entrenamientos: catálogo base + ejercicios propios (v3), sesiones con inicio/fin y series |
 | `habits`, `habit_logs` | Hábitos genéricos (booleanos o de cantidad) y su registro diario. La v4 añade `is_demo` (si editas un día demo, el registro pasa a ser tuyo) y un índice `(date, kcal)` en `meal_entries` para los totales por rango |
 
 Los objetivos de calorías y macros no se guardan: se calculan desde el perfil con funciones puras. Idioma, tema y acento se guardan aparte, en `expo-sqlite/kv-store`, que se puede leer de forma síncrona al arrancar.
 
-**Migraciones:** cada una es una transacción y, antes de actualizar una base con datos, se copia a `nutrifit-backup-v<versión>.db`. `migrateV5.test.ts` crea una base de la v1.0.0 en SQLite real y comprueba que la v5 conserva todas las filas.
+**Migraciones:** cada una es una transacción y, antes de actualizar una base con datos, se copia a `nutrifit-backup-v<versión>.db`. `migrateV5.test.ts` crea una base de la v1.0.0 en SQLite real y comprueba que la v5 conserva todas las filas; `migrateV6.test.ts` hace lo mismo desde la 1.1.0/1.2.0.
 
 ## APIs
 
@@ -192,6 +194,12 @@ Tomadas del APK de release en un emulador Android (Pixel, API 36) con los datos 
 | Entreno completado |
 | --- |
 | <img src="docs/screenshots/13-entreno-completado.png" width="240" alt="Resumen al terminar un entreno con un trofeo 3D, series, volumen y récord personal"> |
+
+**Novedades de la 1.3.0** (plan de comidas):
+
+| Propuesta | Sustituir | Añadir al diario |
+|---|---|---|
+| <img src="docs/screenshots/14-plan.png" width="240" alt="Plan de comidas con totales frente al objetivo y el motivo de cada alimento"> | <img src="docs/screenshots/15-sustituir.png" width="240" alt="Equivalentes de un alimento con la cantidad ajustada y la diferencia de macros"> | <img src="docs/screenshots/16-plan-diario.png" width="240" alt="Revisión de cantidades antes de añadir una comida del plan al diario"> |
 
 ## Aviso
 

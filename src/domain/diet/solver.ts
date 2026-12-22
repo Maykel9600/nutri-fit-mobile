@@ -35,7 +35,7 @@ function error([kcal, protein, carbs, fat]: Totals, t: MacroTargets, goal: Goal)
   const f = ((fat - t.fatG) * 9) / base;
   return (
     e * e * (goal === 'cut' && e > 0 ? 4 : 3) +
-    p * p * (p < 0 ? 4 : 1) +
+    p * p * (p < 0 ? 4 : 2.5) +
     c * c * 0.7 +
     // En volumen, la energía extra debe venir de los carbohidratos y no de la grasa.
     f * f * (f < 0 ? 0.8 : goal === 'bulk' ? 5 : 2)

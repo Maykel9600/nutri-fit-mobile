@@ -85,6 +85,8 @@ function PlanView({ profile, prefs, plan }: { profile: UserProfile; prefs: DietP
       {totals ? <DailyTotalsCard totals={totals} targets={targets} /> : <Text style={styles.intro}>{t('diet.intro')}</Text>}
 
       <DietPreferences
+        // Al crear la primera propuesta se pliegan para dejarla a la vista.
+        key={plan ? 'plan' : 'new'}
         prefs={current}
         goal={goal}
         profileGoal={profile.goal}

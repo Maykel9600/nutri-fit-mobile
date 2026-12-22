@@ -28,6 +28,7 @@ import {
   type DietPrefs,
   type FoodCandidate,
   type FoodRole,
+  type ItemRole,
   type Origin,
   type PlanItem,
   type PlanMeal,
@@ -131,6 +132,8 @@ const TEMPLATE: Record<MealType, readonly FoodRole[]> = {
   snack: ['protein', 'fruit', 'fat'],
   dinner: ['protein', 'carb', 'veg', 'fat'],
 };
+/** Orden en el plato, también cuando hay un segundo alimento del mismo papel. */
+const ORDER: readonly ItemRole[] = ['recipe', 'protein', 'carb', 'veg', 'fruit', 'fat'];
 const VEG_GRAMS: Record<Goal, number> = { cut: 250, maintain: 200, bulk: 150 };
 /** Recetas no fijadas que puede haber en un día. */
 const AUTO_RECIPES: Record<Goal, number> = { cut: 1, maintain: 1, bulk: 2 };
@@ -224,6 +227,7 @@ export function buildDietPlan({ targets, goal, prefs, catalog, previous }: DietP
       if (d.meal !== meal || amounts[i] <= 0) return [];
       return [d.item.kind === 'food' ? { ...d.item, grams: amounts[i] } : { ...d.item, portions: amounts[i] }];
     });
+    items.sort((a, b) => ORDER.indexOf(a.role) - ORDER.indexOf(b.role));
     built.set(slot, { slot, pinned: false, items });
   });
   return { plan: { meals: slots.map((s) => built.get(s)!) }, released, skipped };

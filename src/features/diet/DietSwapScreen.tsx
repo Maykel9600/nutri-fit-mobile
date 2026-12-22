@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
 import { findSwaps, itemAmount, itemId, type Swap } from '@/domain/diet/plan';
-import type { PlanItem } from '@/domain/diet/types';
+import { type PlanItem, SLOT_MEAL } from '@/domain/diet/types';
 import { useI18n } from '@/i18n/useI18n';
 import { StateView } from '@/ui/components/StateView';
 import { createStyles, radius, spacing } from '@/ui/theme';
@@ -25,7 +25,7 @@ export function DietSwapScreen() {
   const swaps = useMemo(
     () =>
       meal && item && catalog.data && exclusions
-        ? findSwaps(item, { ...catalog.data, exclusions, exclude: meal.items.map(itemId) })
+        ? findSwaps(item, { ...catalog.data, exclusions, exclude: meal.items.map(itemId), meal: SLOT_MEAL[meal.slot] })
         : [],
     [meal, item, catalog.data, exclusions],
   );
