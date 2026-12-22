@@ -4,18 +4,18 @@ const config: ExpoConfig = {
   name: 'NutriFit',
   slug: 'nutrifit',
   scheme: 'nutrifit',
-  version: '1.2.0',
+  version: '1.3.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
   ios: {
     bundleIdentifier: 'com.nutrifit.app',
-    buildNumber: '3',
+    buildNumber: '4',
     supportsTablet: false,
   },
   android: {
     package: 'com.nutrifit.app',
-    versionCode: 3,
+    versionCode: 4,
     adaptiveIcon: {
       backgroundColor: '#13683B',
       foregroundImage: './assets/android-icon-foreground.png',

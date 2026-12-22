@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 
+import { EXCLUSIONS } from '@/domain/diet/types';
 import {
   type CustomFoodErrors,
   type CustomFoodForm,
@@ -194,6 +195,21 @@ function FoodForm({ existing }: { existing?: StoredFood }) {
         </View>
       </View>
 
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t('custom.diet')}</Text>
+        <View style={styles.chips}>
+          {EXCLUSIONS.map((e) => (
+            <Chip
+              key={e}
+              label={t(`diet.exclusion.${e}`)}
+              selected={form.diet[e] === true}
+              onPress={() => set({ diet: { ...form.diet, [e]: form.diet[e] ? undefined : true } })}
+            />
+          ))}
+        </View>
+        <Text style={styles.muted}>{t('custom.dietHint')}</Text>
+      </View>
+
       {result.ok ? (
         <NutrientTotals
           title={`${t(PER_SERVING[form.servingKind])} (${num(result.food.servingG ?? 0)} ${base})`}
@@ -219,5 +235,6 @@ const useStyles = createStyles((colors) => ({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing(2) },
   row: { flexDirection: 'row', gap: spacing(3) },
   cell: { flex: 1 },
+  muted: { color: colors.muted, fontSize: 13 },
   error: { color: colors.danger, textAlign: 'center' },
 }));

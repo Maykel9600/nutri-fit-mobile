@@ -62,6 +62,14 @@ export default function TodayTab() {
           label={t('diary.addTo', { meal: t(`meal.${meal}`).toLowerCase() })}
           onPress={() => router.push({ pathname: '/food-search', params: { meal, date } })}
         />
+        <Touchable onPress={() => router.push('/diet')} style={styles.card} accessibilityRole="button">
+          <Ionicons name="restaurant-outline" size={26} color={colors.primary} />
+          <View style={styles.flex}>
+            <Text style={styles.cardTitle}>{t('nav.diet')}</Text>
+            <Text style={styles.muted}>{t('today.diet')}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+        </Touchable>
         <Touchable
           onPress={() => router.navigate('/habits')}
           style={styles.card}

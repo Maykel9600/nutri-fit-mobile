@@ -35,6 +35,9 @@ export default function RootLayout() {
         <Stack.Screen name="custom-food" options={{ ...header, title: t('nav.customFood') }} />
         <Stack.Screen name="recipe" options={{ ...header, title: t('nav.recipe') }} />
         <Stack.Screen name="log-recipe" options={{ ...header, title: t('nav.logRecipe') }} />
+        <Stack.Screen name="diet" options={{ ...header, title: t('nav.diet') }} />
+        <Stack.Screen name="diet-swap" options={{ ...header, title: t('nav.dietSwap') }} />
+        <Stack.Screen name="diet-log" options={{ ...header, title: t('nav.dietLog') }} />
         <Stack.Screen name="scan" options={{ ...header, title: t('nav.scan') }} />
         <Stack.Screen name="supplements" options={{ ...header, title: t('nav.supplements') }} />
         <Stack.Screen name="workout/[id]" options={{ ...header, title: t('nav.workout') }} />
