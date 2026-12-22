@@ -1,7 +1,10 @@
+import { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import type { DaySummary } from '@/domain/summary/weekly';
 import { useI18n } from '@/i18n/useI18n';
+import { timing } from '@/ui/motion';
 import { createStyles, spacing } from '@/ui/theme';
 
 const PLOT_HEIGHT = 150;
@@ -48,7 +51,7 @@ export function KcalWeekChart({ days, targetKcal, selected, onSelect }: Props) {
         ) : null}
 
         <View style={styles.bars}>
-          {days.map((d) => {
+          {days.map((d, i) => {
             const isSelected = d.date === selected;
             const dim = hasSelection && !isSelected;
             const h = d.kcal > 0 ? Math.max(4, y(d.kcal)) : 0;
@@ -67,7 +70,7 @@ export function KcalWeekChart({ days, targetKcal, selected, onSelect }: Props) {
                 }`}
               >
                 {h > 0 ? (
-                  <View style={[styles.bar, { height: h }, dim && styles.barDim]} />
+                  <Bar height={h} dim={dim} index={i} />
                 ) : d.kcalStatus !== 'future' ? (
                   <View style={styles.emptyStub} />
                 ) : null}
@@ -91,6 +94,19 @@ export function KcalWeekChart({ days, targetKcal, selected, onSelect }: Props) {
   );
 }
 
+/** Crece desde la base al aparecer, de lunes a domingo; seleccionar un día no la vuelve a animar. */
+function Bar({ height, dim, index }: { height: number; dim: boolean; index: number }) {
+  const styles = useStyles();
+  const grow = useSharedValue(0);
+
+  useEffect(() => {
+    grow.set(withDelay(index * 40, withTiming(1, timing.progress)));
+  }, [grow, index]);
+
+  const animated = useAnimatedStyle(() => ({ transform: [{ scaleY: grow.get() }] }));
+  return <Animated.View style={[styles.bar, { height }, dim && styles.barDim, animated]} />;
+}
+
 const useStyles = createStyles((colors) => ({
   plot: { position: 'relative', marginTop: spacing(3) },
   baseline: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: colors.border },
@@ -111,6 +127,7 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: colors.primary,
     borderTopLeftRadius: 4,
     borderTopRightRadius: 4,
+    transformOrigin: 'bottom',
   },
   barDim: { opacity: 0.35 },
   emptyStub: { width: '56%', height: 2, backgroundColor: colors.border, borderRadius: 1 },

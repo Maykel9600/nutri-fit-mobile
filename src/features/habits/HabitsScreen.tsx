@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -17,7 +18,11 @@ import {
 } from '@/domain/habits/habits';
 import { parseDecimal } from '@/domain/numbers';
 import { useI18n } from '@/i18n/useI18n';
+import { haptics } from '@/lib/haptics';
+import { CheckMark } from '@/ui/components/CheckMark';
+import { ProgressBar } from '@/ui/components/ProgressBar';
 import { StateView } from '@/ui/components/StateView';
+import { pop, timing } from '@/ui/motion';
 import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 import { useHabitsData, useSetHabitValue } from './habitQueries';
@@ -37,7 +42,16 @@ export function HabitsScreen() {
   const date = selected ?? data.today;
   const values = data.byDate[date] ?? {};
   const status = dayStatus(data.habits, values);
-  const save = (habitId: string, value: number) => setValue.mutate({ date, habitId, value });
+  const save = (habitId: string, value: number) => {
+    // Vibra solo al completar algo: más fuerte si con eso se cumple el día.
+    const habit = data.habits.find((h) => h.id === habitId);
+    if (habit && isHabitDone(habit, value) && !isHabitDone(habit, values[habitId])) {
+      const completesDay = !status.completed && dayStatus(data.habits, { ...values, [habitId]: value }).completed;
+      if (completesDay) haptics.success();
+      else haptics.tick();
+    }
+    setValue.mutate({ date, habitId, value });
+  };
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -108,7 +122,7 @@ function StreakCard({ streak, best, habits, byDate, today, selected, onSelect }:
   return (
     <View style={styles.card}>
       <View style={styles.streakRow} accessible accessibilityLabel={`${t('habits.currentStreak')}: ${t('common.nDays', { n: streak })}`}>
-        <Ionicons name="flame" size={36} color={streak > 0 ? colors.warning : colors.border} />
+        <StreakFlame streak={streak} />
         <View style={styles.flex}>
           <Text style={styles.streak}>{t('common.nDays', { n: streak })}</Text>
           <Text style={styles.muted}>{t('habits.currentStreak')} · {t('habits.best', { n: best })}</Text>
@@ -155,6 +169,25 @@ function StreakCard({ streak, best, habits, byDate, today, selected, onSelect }:
   );
 }
 
+/** La llama da un latido cuando la racha crece. */
+function StreakFlame({ streak }: { streak: number }) {
+  const { colors } = useTheme();
+  const scale = useSharedValue(1);
+  const previous = useRef(streak);
+
+  useEffect(() => {
+    if (streak > previous.current) scale.set(withSequence(withTiming(1.25, timing.press), withSpring(1, pop)));
+    previous.current = streak;
+  }, [scale, streak]);
+
+  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  return (
+    <Animated.View style={animated}>
+      <Ionicons name="flame" size={36} color={streak > 0 ? colors.warning : colors.border} />
+    </Animated.View>
+  );
+}
+
 function StreakBadge({ streak }: { streak: number }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -177,7 +210,6 @@ interface HabitProps<T> {
 
 function BooleanHabit({ habit, value, streak, onChange }: HabitProps<number | undefined>) {
   const styles = useStyles();
-  const { colors } = useTheme();
   const { t, habitLabel } = useI18n();
   const done = isHabitDone(habit, value);
   return (
@@ -189,11 +221,7 @@ function BooleanHabit({ habit, value, streak, onChange }: HabitProps<number | un
         accessibilityState={{ checked: done }}
         accessibilityLabel={habitLabel(habit)}
       >
-        <Ionicons
-          name={done ? 'checkmark-circle' : 'ellipse-outline'}
-          size={30}
-          color={done ? colors.primary : colors.muted}
-        />
+        <CheckMark done={done} size={30} />
         <Text style={[styles.habitLabel, done && styles.habitDone]}>{habitLabel(habit)}</Text>
         <StreakBadge streak={streak} />
       </Pressable>
@@ -225,11 +253,7 @@ function QuantityHabit({ habit, value, streak, onChange }: HabitProps<number>) {
   return (
     <View style={styles.card}>
       <View style={styles.quantityHeader}>
-        <Ionicons
-          name={done ? 'checkmark-circle' : 'ellipse-outline'}
-          size={22}
-          color={done ? colors.primary : colors.muted}
-        />
+        <CheckMark done={done} size={22} />
         <Text style={styles.habitLabel}>{habitLabel(habit)}</Text>
         <StreakBadge streak={streak} />
         <Text style={styles.target}>
@@ -237,9 +261,7 @@ function QuantityHabit({ habit, value, streak, onChange }: HabitProps<number>) {
         </Text>
       </View>
 
-      <View style={styles.track}>
-        <View style={[styles.fill, { width: `${ratio * 100}%` }, done && styles.fillDone]} />
-      </View>
+      <ProgressBar ratio={ratio} color={done ? colors.primary : colors.protein} height={8} />
 
       <View style={styles.stepper}>
         <StepButton icon="remove" label={t('habits.remove', { n: step, unit })} onPress={() => change(value - step)} disabled={value <= 0} />
@@ -371,9 +393,6 @@ const useStyles = createStyles((colors) => ({
   badgeText: { color: colors.warning, fontSize: 12, fontWeight: '700' },
   quantityHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing(2) },
   target: { color: colors.muted, fontSize: 13, marginLeft: 'auto' },
-  track: { height: 8, borderRadius: 4, backgroundColor: colors.border, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4, backgroundColor: colors.protein },
-  fillDone: { backgroundColor: colors.primary },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing(3) },
   stepButton: {
     width: 44,

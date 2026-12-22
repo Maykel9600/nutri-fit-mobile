@@ -16,6 +16,7 @@ import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 import { ExerciseCard } from './ExerciseCard';
 import { sessionDisplayName } from './sessionName';
+import { WorkoutDoneModal, type WorkoutResult } from './WorkoutDoneModal';
 import { usePendingExercises, useWorkoutDraft } from './useWorkoutDraft';
 import {
   useAddSet,
@@ -51,6 +52,7 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
   const { t, int, day, exerciseName } = useI18n();
   const today = toDateKey(new Date());
   const [name, setName] = useState(session.name);
+  const [result, setResult] = useState<WorkoutResult>();
   const pendingIds = usePendingExercises(session.id);
   const { remove: removePending, clear: clearDraft } = useWorkoutDraft();
   const exercises = useExercises();
@@ -98,12 +100,7 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
       {
         onSuccess: () => {
           clearDraft(session.id);
-          const prs = prIds.size > 0 ? `\n🏆 ${t('workout.records', { n: prIds.size })}` : '';
-          Alert.alert(
-            t('workout.doneTitle'),
-            `${t('workout.nExercises', { n: summary.exercises })} · ${t('workout.nSets', { n: summary.sets })} · ${int(summary.volumeKg)} kg${prs}\n\n${t('workout.habitMarked')}`,
-          );
-          router.back();
+          setResult({ ...summary, name: finalName, records: prIds.size });
         },
         onError: () => Alert.alert(t('common.saveError'), t('common.tryAgain')),
       },
@@ -156,8 +153,8 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
             {day(session.date, today)} · {finishedInfo}
           </Text>
           <View style={styles.stats}>
-            <Stat value={summary.exercises} label={t('workout.exercises')} />
-            <Stat value={summary.sets} label={t('workout.sets')} />
+            <Stat value={summary.exercises} label={t('workout.exercises', { n: summary.exercises })} />
+            <Stat value={summary.sets} label={t('workout.sets', { n: summary.sets })} />
             <Stat value={int(summary.volumeKg)} label={t('workout.volumeKg')} />
           </View>
         </View>
@@ -220,6 +217,15 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
           <Text style={styles.deleteText}>{t('workout.delete')}</Text>
         </Pressable>
       </ScrollView>
+      {result ? (
+        <WorkoutDoneModal
+          result={result}
+          onClose={() => {
+            setResult(undefined);
+            router.back();
+          }}
+        />
+      ) : null}
     </>
   );
 }

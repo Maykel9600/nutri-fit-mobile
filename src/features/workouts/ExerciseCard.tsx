@@ -1,6 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import Animated, {
+  LayoutAnimationConfig,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 
 import {
   parseReps,
@@ -10,6 +17,8 @@ import {
   type WorkoutSet,
 } from '@/domain/workouts/workouts';
 import { useI18n } from '@/i18n/useI18n';
+import { haptics } from '@/lib/haptics';
+import { pop, rowEnter } from '@/ui/motion';
 import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
 import { formatSet, formatSetsCompact } from './formatSets';
@@ -59,30 +68,29 @@ export function ExerciseCard(props: Props) {
         ) : null}
       </View>
 
-      {sets.map((s, i) => {
-        const pr = prSetIds.has(s.id);
-        return (
-          <View key={s.id} style={styles.setRow}>
-            <Text style={styles.setIndex}>{i + 1}</Text>
-            <Text style={styles.setText}>{show(s)}</Text>
-            {pr ? (
-              <View style={styles.prBadge} accessibilityLabel={t('workout.personalRecord')}>
-                <Ionicons name="trophy" size={12} color={colors.warning} />
-                <Text style={styles.prText}>{t('workout.record')}</Text>
-              </View>
-            ) : null}
-            <View style={styles.flex} />
-            <Pressable
-              onPress={() => onDeleteSet(s.id)}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={t('workout.deleteSet', { n: i + 1, set: show(s) })}
-            >
-              <Ionicons name="trash-outline" size={18} color={colors.muted} />
-            </Pressable>
-          </View>
-        );
-      })}
+      <LayoutAnimationConfig skipEntering>
+        {sets.map((s, i) => {
+          const pr = prSetIds.has(s.id);
+          return (
+            <Animated.View key={s.id} entering={rowEnter} style={styles.setRow}>
+              <Text style={styles.setIndex}>{i + 1}</Text>
+              <Text style={styles.setText}>{show(s)}</Text>
+              {pr ? (
+                <RecordBadge />
+              ) : null}
+              <View style={styles.flex} />
+              <Pressable
+                onPress={() => onDeleteSet(s.id)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={t('workout.deleteSet', { n: i + 1, set: show(s) })}
+              >
+                <Ionicons name="trash-outline" size={18} color={colors.muted} />
+              </Pressable>
+            </Animated.View>
+          );
+        })}
+      </LayoutAnimationConfig>
 
       {props.previousReady ? (
         <AddSetForm
@@ -94,6 +102,25 @@ export function ExerciseCard(props: Props) {
         />
       ) : null}
     </View>
+  );
+}
+
+function RecordBadge() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t } = useI18n();
+  const scale = useSharedValue(0.8);
+
+  useEffect(() => {
+    scale.set(withSpring(1, pop));
+  }, [scale]);
+
+  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  return (
+    <Animated.View style={[styles.prBadge, animated]} accessibilityLabel={t('workout.personalRecord')}>
+      <Ionicons name="trophy" size={12} color={colors.warning} />
+      <Text style={styles.prText}>{t('workout.record')}</Text>
+    </Animated.View>
   );
 }
 
@@ -128,6 +155,7 @@ function AddSetForm({
     setSaving(true);
     try {
       await onAdd(r.value, w.value);
+      haptics.tick();
       // Propone la serie siguiente sin desmontar el campo: el teclado sigue abierto.
       const next = suggestNextSet([...sets, { reps: r.value, weightKg: w.value }], lastTime);
       setWeight(toInput(next?.weightKg));

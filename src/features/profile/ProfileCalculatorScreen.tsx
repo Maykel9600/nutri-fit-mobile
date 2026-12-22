@@ -21,6 +21,7 @@ import { DemoDataCard } from '@/features/demo/DemoDataCard';
 import { SupplementGuideCard } from '@/features/supplements/SupplementGuideCard';
 import { useI18n } from '@/i18n/useI18n';
 import { FormField } from '@/ui/components/FormField';
+import { Model3D } from '@/ui/components/Model3D';
 import { Segmented } from '@/ui/components/Segmented';
 import { StateView } from '@/ui/components/StateView';
 import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
@@ -119,6 +120,12 @@ function ProfileForm({ onSaved }: Props) {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
+            {/* Solo en la bienvenida: la primera impresión de la app. */}
+            {onSaved && !profile ? (
+              <View style={styles.hero}>
+                <Model3D name="apple" size={150} />
+              </View>
+            ) : null}
             <View style={styles.titleRow}>
               <Text style={styles.title} accessibilityRole="header">
                 {t(profile ? 'profile.title' : 'profile.start')}
@@ -320,6 +327,7 @@ const useStyles = createStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   content: { padding: spacing(5), gap: spacing(6), paddingBottom: spacing(12) },
+  hero: { alignItems: 'center' },
   header: { gap: spacing(2) },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { color: colors.text, fontSize: 28, fontWeight: '700' },
