@@ -2,6 +2,24 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones según [SemVer](https://semver.org/lang/es/).
 
+## [1.2.0] - Sin publicar
+
+### Añadido
+
+- **Icono y pantalla de carga propios**, en lugar de los de la plantilla de Expo, con versión monocroma para los iconos temáticos de Android.
+- **Anillo de calorías** en Hoy, con los macros al lado.
+- **Resumen al terminar un entreno** con ejercicios, series, volumen y récords, en lugar del aviso del sistema.
+- **Modelos 3D animados:** una mancuerna al terminar un entreno, un trofeo si hay récord y una manzana en la bienvenida. Están hechos para la app (`tools/models`) y renderizados de antemano, así que no necesitan un motor 3D en el teléfono.
+- **Animaciones con propósito:** barras de progreso, marcas de hábito, llama de la racha, filas que entran y salen del diario y de las series, avisos inferiores y gráfico semanal. Con «Reducir movimiento» activado en el sistema, la app salta al estado final.
+- **Vibración breve** al completar un hábito, guardar una serie o terminar un entreno.
+
+### Cambiado
+
+- Los botones y las tarjetas de Hoy ceden al pulsarlos.
+- La búsqueda muestra huecos con la forma de los resultados en vez de una rueda de carga.
+- La pestaña activa usa un icono relleno, para distinguirla también sin el color.
+- El resumen de un entreno dice «1 ejercicio» y «1 serie» en singular.
+
 ## [1.1.0] - 2026-12-21
 
 ### Añadido

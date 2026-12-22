@@ -16,7 +16,7 @@ App móvil (Android e iOS) de **nutrición, suplementación orientativa, entrena
 | 6 | Resumen semanal y datos demo | ✅ |
 | 7 | QA, capturas, APK de preview | ✅ |
 
-La versión actual es la **1.1.0**: los cambios de cada versión están en el [CHANGELOG](CHANGELOG.md).
+La versión actual es la **1.2.0**: los cambios de cada versión están en el [CHANGELOG](CHANGELOG.md).
 
 ## Funcionalidades
 
@@ -49,6 +49,7 @@ La versión actual es la **1.1.0**: los cambios de cada versión están en el [C
 | Navegación | Expo Router (rutas por archivos en `src/app`, `typedRoutes`) |
 | Persistencia | `expo-sqlite` con migraciones versionadas (`PRAGMA user_version`) |
 | Estado | Zustand (estado local) · TanStack Query (datos remotos) |
+| Animación | Reanimated 4 (`src/ui/motion.ts`: tiempos y curvas) · `react-native-svg` · `expo-haptics` · modelos 3D pre-renderizados en WebP con `expo-image` ([cómo se generan](tools/models/README.md)) |
 | Validación | Zod |
 | Escáner | `expo-camera` |
 | Tests | Jest (`jest-expo`) |
@@ -185,6 +186,12 @@ Tomadas del APK de release en un emulador Android (Pixel, API 36) con los datos 
 | Añadir una receta | Ajustes | Diario en inglés |
 |---|---|---|
 | <img src="docs/screenshots/10-receta.png" width="240" alt="Receta escalada a 1,5 raciones con ajuste de cada ingrediente"> | <img src="docs/screenshots/11-ajustes.png" width="240" alt="Ajustes de idioma, tema, color de acento y copia de seguridad"> | <img src="docs/screenshots/12-diario-en.png" width="240" alt="Diario en inglés con tema oscuro, acento rosa y botones para copiar comidas"> |
+
+**Novedades de la 1.2.0:**
+
+| Entreno completado |
+| --- |
+| <img src="docs/screenshots/13-entreno-completado.png" width="240" alt="Resumen al terminar un entreno con un trofeo 3D, series, volumen y récord personal"> |
 
 ## Aviso
 
