@@ -16,11 +16,17 @@ export const BACKUP_TABLES = [
   'workout_sets',
   'habits',
   'habit_logs',
+  'diet_prefs',
+  'diet_plan_meals',
+  'diet_plan_items',
 ] as const;
 type BackupTable = (typeof BACKUP_TABLES)[number];
 
 /** La primera versión con exportación usa el esquema 5. */
 const MIN_SCHEMA = 5;
+
+/** Tablas del esquema 6: una copia de la 1.1.0 o la 1.2.0 no las trae y se restauran vacías. */
+const ADDED_LATER: readonly BackupTable[] = ['diet_prefs', 'diet_plan_meals', 'diet_plan_items'];
 
 const cell = z.union([z.string(), z.number(), z.null()]);
 const row = z.record(z.string(), cell);
@@ -32,7 +38,11 @@ const backupSchema = z.object({
   exportedAt: z.string(),
   /** Idioma, tema y acento; opcional y validado aparte. */
   settings: z.unknown().optional(),
-  tables: z.object(Object.fromEntries(BACKUP_TABLES.map((t) => [t, z.array(row)])) as Record<BackupTable, z.ZodArray<typeof row>>),
+  tables: z.preprocess(
+    (tables) =>
+      tables && typeof tables === 'object' ? { ...Object.fromEntries(ADDED_LATER.map((t) => [t, []])), ...tables } : tables,
+    z.object(Object.fromEntries(BACKUP_TABLES.map((t) => [t, z.array(row)])) as Record<BackupTable, z.ZodArray<typeof row>>),
+  ),
 });
 
 export type Backup = z.infer<typeof backupSchema>;
@@ -94,7 +104,8 @@ export const backupRepository = {
         const where =
           table === 'foods'
             ? `WHERE source = 'custom' OR is_favorite = 1 OR last_used_at IS NOT NULL
-                 OR id IN (SELECT food_id FROM meal_entries) OR id IN (SELECT food_id FROM recipe_ingredients)`
+                 OR id IN (SELECT food_id FROM meal_entries) OR id IN (SELECT food_id FROM recipe_ingredients)
+                 OR id IN (SELECT food_id FROM diet_plan_items WHERE food_id IS NOT NULL)`
             : '';
         tables[table] = await db.getAllAsync<Record<string, string | number | null>>(
           `SELECT * FROM ${table} ${where} ORDER BY rowid`,

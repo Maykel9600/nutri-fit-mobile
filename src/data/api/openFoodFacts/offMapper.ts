@@ -1,4 +1,4 @@
-import type { Food } from '@/domain/foods/types';
+import type { DietInfo, Food } from '@/domain/foods/types';
 
 import type { OffProduct } from './offTypes';
 
@@ -21,6 +21,23 @@ export function cleanBrand(brands: OffProduct['brands']): string | undefined {
   return raw.replace(/-/g, ' ').replace(/(^|\s)(\p{L})/gu, (_, sp: string, c: string) => sp + c.toUpperCase());
 }
 
+/**
+ * Solo lo que la ficha afirma. Que un alérgeno no aparezca no prueba que no esté (muchas fichas están
+ * incompletas), así que en ese caso «no consta».
+ */
+export function mapDiet(p: OffProduct): DietInfo | undefined {
+  const has = (tags: string[] | undefined, ...wanted: string[]) => wanted.some((t) => tags?.includes(t));
+  const contains = (allergen: string) => has(p.allergens_tags, allergen);
+  const diet: DietInfo = {};
+  if (contains('en:gluten')) diet.glutenFree = false;
+  else if (has(p.labels_tags, 'en:no-gluten')) diet.glutenFree = true;
+  if (has(p.labels_tags, 'en:no-lactose')) diet.lactoseFree = true;
+  else if (contains('en:milk')) diet.lactoseFree = false;
+  if (has(p.ingredients_analysis_tags, 'en:non-vegetarian')) diet.vegetarian = false;
+  else if (has(p.ingredients_analysis_tags, 'en:vegetarian') || has(p.labels_tags, 'en:vegetarian', 'en:vegan')) diet.vegetarian = true;
+  return Object.keys(diet).length > 0 ? diet : undefined;
+}
+
 /** Devuelve null si el producto no sirve para registrar (sin código, sin nombre o sin energía). */
 export function mapOffProduct(p: OffProduct, fallbackCode?: string): Food | null {
   const code = (p.code || fallbackCode || '').trim();
@@ -32,6 +49,7 @@ export function mapOffProduct(p: OffProduct, fallbackCode?: string): Food | null
   if (!code || !name || kcal === undefined || kcal > MAX_KCAL_PER_100G) return null;
 
   const fiber = toNumber(n.fiber_100g);
+  const diet = mapDiet(p);
   return {
     id: `off:${code}`,
     source: 'off',
@@ -48,5 +66,6 @@ export function mapOffProduct(p: OffProduct, fallbackCode?: string): Food | null
       ...(fiber !== undefined ? { fiberG: round1(fiber) } : {}),
     },
     servingG: toNumber(p.serving_quantity) || undefined,
+    ...(diet ? { diet } : {}),
   };
 }

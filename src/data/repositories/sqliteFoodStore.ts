@@ -1,5 +1,5 @@
 import { getDb } from '@/data/db/client';
-import type { BaseUnit, FoodSource, ServingUnit, StoredFood } from '@/domain/foods/types';
+import type { BaseUnit, DietInfo, FoodSource, ServingUnit, StoredFood } from '@/domain/foods/types';
 
 import type { FoodStore } from './foodRepository.core';
 
@@ -20,10 +20,25 @@ export interface FoodRow {
   base_unit: BaseUnit;
   serving_unit: ServingUnit;
   is_favorite: number;
+  gluten_free: number | null;
+  lactose_free: number | null;
+  vegetarian: number | null;
 }
 
 export const FOOD_COLUMNS =
-  'id, source, source_id, barcode, name, brand, image_url, kcal_100g, protein_100g, carbs_100g, fat_100g, fiber_100g, serving_g, base_unit, serving_unit, is_favorite';
+  'id, source, source_id, barcode, name, brand, image_url, kcal_100g, protein_100g, carbs_100g, fat_100g, fiber_100g, serving_g, base_unit, serving_unit, is_favorite, gluten_free, lactose_free, vegetarian';
+
+const toFlag = (n: number | null) => (n === null ? undefined : n === 1);
+const fromFlag = (b: boolean | undefined) => (b === undefined ? null : b ? 1 : 0);
+
+function toDiet(r: FoodRow): DietInfo | undefined {
+  const diet = { glutenFree: toFlag(r.gluten_free), lactoseFree: toFlag(r.lactose_free), vegetarian: toFlag(r.vegetarian) };
+  return Object.values(diet).some((v) => v !== undefined) ? diet : undefined;
+}
+
+/** La búsqueda de texto trae menos etiquetas que el código de barras: lo que ya consta no se pierde. */
+const mergeFlag = (c: string) =>
+  `${c} = CASE WHEN excluded.source = 'custom' THEN excluded.${c} ELSE COALESCE(excluded.${c}, foods.${c}) END`;
 
 export function toFood(r: FoodRow): StoredFood {
   return {
@@ -45,6 +60,7 @@ export function toFood(r: FoodRow): StoredFood {
     baseUnit: r.base_unit,
     servingUnit: r.serving_unit,
     isFavorite: r.is_favorite === 1,
+    diet: toDiet(r),
   };
 }
 
@@ -60,15 +76,17 @@ export const sqliteFoodStore: FoodStore = {
         // Se actualizan los datos de la API pero se conservan favorito y último uso.
         await db.runAsync(
           `INSERT INTO foods (id, source, source_id, barcode, name, brand, image_url, kcal_100g, protein_100g,
-                              carbs_100g, fat_100g, fiber_100g, serving_g, base_unit, serving_unit, fetched_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                              carbs_100g, fat_100g, fiber_100g, serving_g, base_unit, serving_unit, fetched_at,
+                              gluten_free, lactose_free, vegetarian)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              barcode = excluded.barcode, name = excluded.name, brand = excluded.brand,
              image_url = excluded.image_url, kcal_100g = excluded.kcal_100g,
              protein_100g = excluded.protein_100g, carbs_100g = excluded.carbs_100g,
              fat_100g = excluded.fat_100g, fiber_100g = excluded.fiber_100g,
              serving_g = excluded.serving_g, base_unit = excluded.base_unit,
-             serving_unit = excluded.serving_unit, fetched_at = excluded.fetched_at`,
+             serving_unit = excluded.serving_unit, fetched_at = excluded.fetched_at,
+             ${mergeFlag('gluten_free')}, ${mergeFlag('lactose_free')}, ${mergeFlag('vegetarian')}`,
           [
             f.id,
             f.source,
@@ -86,6 +104,9 @@ export const sqliteFoodStore: FoodStore = {
             f.baseUnit ?? 'g',
             f.servingUnit ?? 'serving',
             fetchedAt,
+            fromFlag(f.diet?.glutenFree),
+            fromFlag(f.diet?.lactoseFree),
+            fromFlag(f.diet?.vegetarian),
           ],
         );
       }

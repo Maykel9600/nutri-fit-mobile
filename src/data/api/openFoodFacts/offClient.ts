@@ -21,6 +21,9 @@ export const OFF_FIELDS = [
   'image_front_small_url',
   'serving_quantity',
   'nutriments',
+  'labels_tags',
+  'allergens_tags',
+  'ingredients_analysis_tags',
 ].join(',');
 
 export function createOffDataSource(fetchJson: FetchJson = getJson): FoodDataSource {

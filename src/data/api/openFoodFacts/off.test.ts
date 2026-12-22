@@ -4,7 +4,7 @@ import { NetworkError } from '../http';
 import productFixture from './__fixtures__/product.json';
 import searchFixture from './__fixtures__/search.json';
 import { createOffDataSource } from './offClient';
-import { cleanBrand, mapOffProduct } from './offMapper';
+import { cleanBrand, mapDiet, mapOffProduct } from './offMapper';
 import type { OffProduct } from './offTypes';
 
 describe('mapOffProduct (respuestas reales)', () => {
@@ -86,5 +86,20 @@ describe('createOffDataSource', () => {
       throw new NetworkError('offline', 'sin red');
     }) as never);
     await expect(offline.getByBarcode('3017624010701')).rejects.toBeInstanceOf(NetworkError);
+  });
+});
+
+describe('mapDiet', () => {
+  it('lee etiquetas y alérgenos, y no deduce nada si faltan', () => {
+    expect(mapDiet({ labels_tags: ['en:no-gluten'], allergens_tags: ['en:milk'], ingredients_analysis_tags: ['en:vegetarian'] })).toEqual({
+      glutenFree: true,
+      lactoseFree: false,
+      vegetarian: true,
+    });
+    expect(mapDiet({ labels_tags: ['en:no-lactose'], allergens_tags: ['en:milk', 'en:gluten'] })).toEqual({
+      glutenFree: false,
+      lactoseFree: true,
+    });
+    expect(mapDiet({ allergens_tags: [], ingredients_analysis_tags: ['en:vegetarian-status-unknown'] })).toBeUndefined();
   });
 });

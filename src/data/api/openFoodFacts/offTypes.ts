@@ -22,6 +22,10 @@ export interface OffProduct {
   image_front_small_url?: string;
   serving_quantity?: Num;
   nutriments?: OffNutriments;
+  /** La búsqueda de texto solo devuelve `ingredients_analysis_tags`; el código de barras, las tres. */
+  labels_tags?: string[];
+  allergens_tags?: string[];
+  ingredients_analysis_tags?: string[];
 }
 
 /** Respuesta de search.openfoodfacts.org/search (search-a-licious). */

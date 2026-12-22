@@ -230,6 +230,45 @@ export const MIGRATIONS: readonly string[] = [
       (id, source, source_id, name, kcal_100g, protein_100g, carbs_100g, fat_100g, serving_g, base_unit, serving_unit, fetched_at)
     VALUES ('custom:builtin-water', 'custom', 'builtin-water', 'Agua', 0, 0, 0, 0, 250, 'ml', 'serving', '2026-12-21T00:00:00.000Z');
   `,
+
+  /* v6 (app 1.3.0): plan de comidas. Solo añade: no reconstruye tablas ni toca filas.
+     En la aptitud dietética, NULL significa «no consta». El plan guarda referencias (si se borra una
+     receta sale del plan); el diario sigue guardando su propia copia. */ `
+  ALTER TABLE foods ADD COLUMN gluten_free INTEGER CHECK (gluten_free IN (0,1));
+  ALTER TABLE foods ADD COLUMN lactose_free INTEGER CHECK (lactose_free IN (0,1));
+  ALTER TABLE foods ADD COLUMN vegetarian INTEGER CHECK (vegetarian IN (0,1));
+  ALTER TABLE recipes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+
+  CREATE TABLE diet_prefs (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    goal TEXT CHECK (goal IN ('cut','maintain','bulk')),
+    meals_per_day INTEGER NOT NULL CHECK (meals_per_day IN (3,4,5)),
+    gluten_free INTEGER NOT NULL DEFAULT 0,
+    lactose_free INTEGER NOT NULL DEFAULT 0,
+    vegetarian INTEGER NOT NULL DEFAULT 0,
+    variant INTEGER NOT NULL DEFAULT 0 CHECK (variant >= 0)
+  );
+
+  CREATE TABLE diet_plan_meals (
+    slot TEXT PRIMARY KEY CHECK (slot IN ('breakfast','morning','lunch','afternoon','dinner')),
+    position INTEGER NOT NULL,
+    pinned INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE diet_plan_items (
+    slot TEXT NOT NULL REFERENCES diet_plan_meals(slot) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('protein','carb','veg','fruit','fat','recipe')),
+    food_id TEXT REFERENCES foods(id) ON DELETE CASCADE,
+    recipe_id TEXT REFERENCES recipes(id) ON DELETE CASCADE,
+    /* g o ml de un alimento; raciones de una receta. */
+    quantity REAL NOT NULL CHECK (quantity > 0),
+    PRIMARY KEY (slot, position),
+    CHECK ((food_id IS NULL) <> (recipe_id IS NULL))
+  );
+  CREATE INDEX idx_diet_plan_items_food ON diet_plan_items(food_id);
+  CREATE INDEX idx_diet_plan_items_recipe ON diet_plan_items(recipe_id);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

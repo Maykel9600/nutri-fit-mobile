@@ -64,6 +64,9 @@ export interface RecipeRepository {
   /** Borra la receta; lo ya registrado en el diario conserva su copia. */
   remove(id: string): Promise<void>;
   markUsed(id: string): Promise<void>;
+  /** Recetas que el plan de comidas incluye siempre. */
+  listPinned(): Promise<string[]>;
+  setPinned(id: string, pinned: boolean): Promise<void>;
 }
 
 export const recipeRepository: RecipeRepository = {
@@ -98,5 +101,15 @@ export const recipeRepository: RecipeRepository = {
   async markUsed(id) {
     const db = await getDb();
     await db.runAsync('UPDATE recipes SET last_used_at = ? WHERE id = ?', [new Date().toISOString(), id]);
+  },
+
+  async listPinned() {
+    const db = await getDb();
+    return (await db.getAllAsync<{ id: string }>('SELECT id FROM recipes WHERE pinned = 1')).map((r) => r.id);
+  },
+
+  async setPinned(id, pinned) {
+    const db = await getDb();
+    await db.runAsync('UPDATE recipes SET pinned = ? WHERE id = ?', [pinned ? 1 : 0, id]);
   },
 };
