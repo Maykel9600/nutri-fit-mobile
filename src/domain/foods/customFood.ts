@@ -1,6 +1,7 @@
+import { BASIC_ENGLISH } from '../diet/basicFoods';
 import { msg, type Msg } from '../message';
 import { type DecimalSeparator, parseDecimal } from '../numbers';
-import type { Food, ServingUnit, StoredFood } from './types';
+import type { DietInfo, Food, ServingUnit, StoredFood } from './types';
 
 /** `g` y `ml`: ración pesada o medida; `unit` y `scoop`: pieza o cacito con un peso configurable. */
 export type ServingKind = 'g' | 'ml' | 'unit' | 'scoop';
@@ -16,6 +17,7 @@ export interface CustomFoodForm {
   protein: string;
   carbs: string;
   fat: string;
+  diet: DietInfo;
 }
 
 export type CustomFoodErrors = Partial<Record<keyof CustomFoodForm, Msg>>;
@@ -30,6 +32,7 @@ export const EMPTY_CUSTOM_FOOD: CustomFoodForm = {
   protein: '',
   carbs: '',
   fat: '',
+  diet: {},
 };
 
 export const CUSTOM_FOOD_LIMITS = { nameMax: 80, servingMin: 0.5, servingMax: 2000, kcalPer100: 900 } as const;
@@ -96,6 +99,7 @@ export function validateCustomFood(form: CustomFoodForm, decimal: DecimalSeparat
       servingG: size!,
       baseUnit: form.servingKind === 'ml' ? 'ml' : 'g',
       servingUnit,
+      diet: form.diet,
     },
   };
 }
@@ -113,6 +117,7 @@ export function customFoodToForm(food: Food, fmt: (n: number) => string): Custom
     protein: fmt(food.per100g.proteinG),
     carbs: fmt(food.per100g.carbsG),
     fat: fmt(food.per100g.fatG),
+    diet: food.diet ?? {},
   };
 }
 
@@ -127,8 +132,8 @@ export const foldText = (s: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-/** El alimento incluido con la app se encuentra en los dos idiomas. */
-const ALIASES: Record<string, string> = { 'custom:builtin-water': 'agua water' };
+/** Los alimentos incluidos con la app se encuentran en los dos idiomas. */
+const ALIASES: Record<string, string> = { ...BASIC_ENGLISH, 'custom:builtin-water': 'agua water' };
 
 /** Alimentos propios y favoritos que contienen todas las palabras buscadas (nombre o marca). */
 export function matchOwnFoods(foods: readonly StoredFood[], query: string): StoredFood[] {

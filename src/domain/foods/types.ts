@@ -16,6 +16,13 @@ export interface NutrientsPer100g {
   fiberG?: number;
 }
 
+/** Aptitud dietética. Un campo ausente significa «no consta»: nunca se da por apto. */
+export interface DietInfo {
+  glutenFree?: boolean;
+  lactoseFree?: boolean;
+  vegetarian?: boolean;
+}
+
 /** Alimento normalizado: el resto de la app nunca ve el formato de cada API. */
 export interface Food {
   /** `${source}:${sourceId}` */
@@ -33,6 +40,7 @@ export interface Food {
   baseUnit?: BaseUnit;
   /** Por defecto `serving`. */
   servingUnit?: ServingUnit;
+  diet?: DietInfo;
 }
 
 /** Alimento tal como sale de la caché local, con datos propios del usuario. */

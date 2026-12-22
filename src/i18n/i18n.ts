@@ -124,7 +124,8 @@ function build(locale: Locale): I18n {
     },
     unit,
     amount: (amount, u) => `${num(amount, 2)} ${unit(u, amount)}`,
-    foodName: (f) => (f.id === 'custom:builtin-water' ? t('food.water') : f.name),
+    foodName: (f) =>
+      f.id === 'custom:builtin-water' ? t('food.water') : lookup(f.id.replace(/^custom:builtin-/, 'basic.'), f.name),
     // Los del catálogo se traducen por id; los creados por el usuario se muestran como los escribió.
     exerciseName: (id, name) => lookup(`exercise.${id}`, name),
     habitLabel: (h) => lookup(`habit.${h.id}`, h.label),
