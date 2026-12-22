@@ -311,7 +311,11 @@ function compose(input: {
 
   const roles = goal === 'bulk' && meal === 'snack' ? [...TEMPLATE.snack, 'carb' as const] : TEMPLATE[meal];
   if (recipe) {
-    drafts.push({ item: { kind: 'recipe', role: 'recipe', recipe, portions: 0 }, options: RECIPE_PORTIONS, typical: 1 });
+    // Media ración solo si la entera no cabe en esta comida.
+    const one = recipePerServing(recipe);
+    const whole = (['kcal', 'proteinG', 'carbsG', 'fatG'] as const).every((k) => one[k] <= targets[k] * 1.1);
+    const options = whole ? RECIPE_PORTIONS.filter((p) => p >= 1) : RECIPE_PORTIONS;
+    drafts.push({ item: { kind: 'recipe', role: 'recipe', recipe, portions: 0 }, options, typical: 1 });
     // El resto acompaña a la receta y solo entra si hace falta.
     for (const role of roles) add(role, role !== 'veg');
   } else {

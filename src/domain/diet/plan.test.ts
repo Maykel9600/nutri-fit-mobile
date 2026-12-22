@@ -47,10 +47,18 @@ describe('sustituir', () => {
     expect(left).not.toContain(chicken.food.id);
   });
   it('en el desayuno no empieza por pasta: primero lo que encaja en esa comida', () => {
-    const list = swaps(basic('oats', 'carb', 80), { meal: 'breakfast' });
+    // El pan sin gluten va al final aunque sea de desayuno: tiene su propio test.
+    const list = swaps(basic('oats', 'carb', 80), { meal: 'breakfast', exclude: [`${BASIC_PREFIX}gf-bread`] });
     const fits = list.map((s) => catalog.foods.find((c) => c.food.id === itemId(s.item))!.meals.includes('breakfast'));
     expect(fits[0]).toBe(true);
     expect(fits).toEqual([...fits].sort((a, b) => Number(b) - Number(a)));
+  });
+  it('el pan sin gluten no va por delante salvo que se pida', () => {
+    const gf = `${BASIC_PREFIX}gf-bread`;
+    const at = (exclusions: 'glutenFree'[]) =>
+      swaps(basic('rice-cakes', 'carb', 63), { meal: 'breakfast', exclusions, limit: 99 }).findIndex((s) => itemId(s.item) === gf);
+    expect(at([])).toBeGreaterThan(8);
+    expect(at(['glutenFree'])).toBeLessThan(4);
   });
   it('respeta los filtros', () => {
     const list = swaps(chicken, { exclusions: ['vegetarian'] });

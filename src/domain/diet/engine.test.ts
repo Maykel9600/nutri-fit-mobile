@@ -246,6 +246,19 @@ describe('alimentos y recetas del usuario', () => {
       expect(isOffTarget(planTotals(plan), targets)).toBe(false);
     }
   });
+  it('una receta fija que cabe entera no se propone a medias', () => {
+    const scoop: Recipe = { ...shake, ingredients: [shake.ingredients[0]] };
+    for (const goal of GOALS) {
+      for (const mealsPerDay of MEALS_PER_DAY) {
+        for (let variant = 0; variant < 4; variant++) {
+          const { plan, targets } = run({ goal, mealsPerDay, variant }, { ...EMPTY, recipes: [{ recipe: scoop, pinned: true }] });
+          const item = plan.meals.flatMap((m) => m.items).find((i) => i.kind === 'recipe');
+          expect(item?.kind === 'recipe' && item.portions).toBeGreaterThanOrEqual(1);
+          expect(isOffTarget(planTotals(plan), targets)).toBe(false);
+        }
+      }
+    }
+  });
   it('avisa si una receta fija no cumple los filtros', () => {
     const { plan, skipped } = run({ exclusions: ['glutenFree'] }, { ...EMPTY, recipes: [{ recipe: shake, pinned: true }] });
     expect(skipped.map((r) => r.id)).toEqual([shake.id]);

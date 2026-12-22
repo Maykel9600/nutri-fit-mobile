@@ -7,6 +7,7 @@ import { msg, type Msg } from '@/domain/message';
 import type { Goal, MacroTargets } from '@/domain/nutrition/types';
 import { buildRecipeEntry, buildSnapshot, recipePerServing, snapshotTotals } from '@/domain/recipes/recipes';
 
+import { SUBSTITUTE_FOR } from './basicFoods';
 import { amountOptions, energyShares, foodFits, isCountable, recipeFits, RECIPE_PORTIONS } from './classify';
 import type { DietPlan, DietPrefs, FoodCandidate, PlanItem, PlanMeal, RecipeCandidate } from './types';
 
@@ -103,7 +104,9 @@ export function findSwaps(
       .filter((c) => !meal || c.meals.includes(meal))
       .map((c) => c.id),
   );
-  const misfit = (s: Swap) => (fits.has(itemId(s.item)) ? 0 : 1);
+  // El pan sin gluten o el tofu van al final para quien no ha pedido ese filtro.
+  const unasked = (id: string) => SUBSTITUTE_FOR[id] !== undefined && !input.exclusions.includes(SUBSTITUTE_FOR[id]);
+  const misfit = ({ item: i }: Swap) => (fits.has(itemId(i)) ? 0 : 1) + (unasked(itemId(i)) ? 2 : 0);
 
   const candidates: PlanItem[] =
     item.kind === 'recipe'
