@@ -16,17 +16,21 @@ App móvil (Android e iOS) de **nutrición, suplementación orientativa, entrena
 | 6 | Resumen semanal y datos demo | ✅ |
 | 7 | QA, capturas, APK de preview | ✅ |
 
-La versión actual es la **1.3.0**: los cambios de cada versión están en el [CHANGELOG](CHANGELOG.md).
+La versión actual es la **1.4.0**: los cambios de cada versión están en el [CHANGELOG](CHANGELOG.md).
 
 ## Funcionalidades
 
+- **Peso, medidas y gasto medido:** tendencia suavizada, ritmo semanal y peso objetivo. Con 14 días de datos calcula el gasto real a partir del diario y la báscula, con su margen de error, y propone un objetivo que solo se aplica si se acepta ([cómo funciona](docs/v1.4.0-comparativa.md)).
+- **Rutinas y progresión:** rutinas propias o desde 5 plantillas, con sugerencia explicada de peso y repeticiones, descanso entre series, evolución por ejercicio y series semanales por músculo.
+- **Lista de la compra** generada desde el plan de comidas, con cantidades sumadas, para compartir.
+- **Entrada rápida, fibra y ayuno nocturno** (solo adultos, con precauciones), y exportación a CSV de diario, entrenos y medidas.
 - **Plan de comidas orientativo:** reparte el objetivo del perfil en 3–5 comidas (definición, mantenimiento o volumen) con alimentos propios, recetas, favoritos, cacheados y 53 básicos incluidos. Explica qué aporta cada alimento, permite sustituirlo por un equivalente de macros, fijar comidas o recetas, filtrar (sin gluten, sin lactosa, vegetariano) y pasar una comida o el día al diario ajustando cantidades. Es determinista y funciona sin conexión ([diseño](docs/v1.3.0-plan.md)).
 - **Alimentos propios:** nombre, marca opcional, porción en g, ml, unidad o scoop (con su peso) y valores por 100 g/ml o por ración. Salen los primeros en el buscador, también sin conexión.
 - **Recetas y presets:** varios ingredientes, cada uno en su unidad, con macros totales y por ración. Se añaden en un toque o escaladas (0,5×, 1×, 1,5×, 2× o a medida), y se puede ajustar un ingrediente solo para ese registro. El diario guarda una copia completa: editar la receta no cambia el historial.
 - **Duplicar comidas:** copia una comida o el día entero desde el último día con registros, con «Deshacer».
 - **Español e inglés:** se detecta el idioma del sistema y se puede cambiar en Ajustes. Números, fechas y unidades siguen el idioma.
 - **Tema claro, oscuro o del sistema** y cinco colores de acento. Se leen antes del primer render, así que la app no se pinta con el tema equivocado (la pantalla de carga nativa sí sigue siempre el tema del sistema).
-- **Copia de seguridad:** exporta e importa todos los datos en JSON desde Ajustes.
+- **Copia de seguridad:** exporta e importa todos los datos en JSON desde Ajustes. También exporta hojas de cálculo en CSV.
 - **Perfil y calculadora:** TMB con Mifflin-St Jeor, TDEE por nivel de actividad y reparto de macros según objetivo (definición −20 %, mantenimiento, volumen +10 %). Vista previa en vivo mientras se escribe, validación con mensajes claros y coma decimal.
 - **Salvaguardas:** suelo calórico orientativo, peso de referencia para la proteína con IMC ≥ 30 y avisos para menores de edad.
 - **Suplementación orientativa:** proteína diaria, creatina monohidrato, cafeína (con tope de 400 mg/día) e hidratación, con dosis, momento, nivel de evidencia y precauciones. Pantalla propia con aviso médico siempre visible, registro de la creatina de hoy (con su racha) y progreso del agua.
@@ -75,7 +79,7 @@ src/
 
 **Regla de dependencias:** `app → features → (domain | data)`, `data → domain` y `domain → nada`. Las pantallas nunca llaman a `fetch` ni a SQL directamente.
 
-### Modelo de datos (SQLite, migraciones v1–v6)
+### Modelo de datos (SQLite, migraciones v1–v7)
 
 | Tabla | Propósito |
 |---|---|
@@ -86,11 +90,13 @@ src/
 | `recipes`, `recipe_ingredients` | Recetas (v5): raciones e ingredientes que apuntan a `foods`, en su unidad y en la unidad base |
 | `diet_prefs`, `diet_plan_meals`, `diet_plan_items` | Plan de comidas (v6): fase, número de comidas y filtros; comidas y elementos del plan, que apuntan a `foods` o `recipes`. La v6 añade también la aptitud dietética en `foods` (nulo = no consta) y `pinned` en `recipes` |
 | `exercises`, `workout_sessions`, `workout_sets` | Entrenamientos: catálogo base + ejercicios propios (v3), sesiones con inicio/fin y series |
+| `routines`, `routine_exercises` | Rutinas (v7): ejercicios en orden con series y rango de repeticiones. `workout_sessions.routine_id` recuerda con cuál se hizo cada entreno |
+| `body_logs`, `fasts`, `shopping_items` | Peso y medidas por día, ayunos (solo uno en curso, por índice único) y lista de la compra (v7) |
 | `habits`, `habit_logs` | Hábitos genéricos (booleanos o de cantidad) y su registro diario. La v4 añade `is_demo` (si editas un día demo, el registro pasa a ser tuyo) y un índice `(date, kcal)` en `meal_entries` para los totales por rango |
 
-Los objetivos de calorías y macros no se guardan: se calculan desde el perfil con funciones puras. Idioma, tema y acento se guardan aparte, en `expo-sqlite/kv-store`, que se puede leer de forma síncrona al arrancar.
+Los objetivos de calorías y macros no se guardan: se calculan desde el perfil (que incluye el gasto medido, si se aceptó) con funciones puras. Idioma, tema y acento se guardan aparte, en `expo-sqlite/kv-store`, que se puede leer de forma síncrona al arrancar.
 
-**Migraciones:** cada una es una transacción y, antes de actualizar una base con datos, se copia a `nutrifit-backup-v<versión>.db`. `migrateV5.test.ts` crea una base de la v1.0.0 en SQLite real y comprueba que la v5 conserva todas las filas; `migrateV6.test.ts` hace lo mismo desde la 1.1.0/1.2.0.
+**Migraciones:** cada una es una transacción y, antes de actualizar una base con datos, se copia a `nutrifit-backup-v<versión>.db`. `migrateV5.test.ts` crea una base de la v1.0.0 en SQLite real y comprueba que la v5 conserva todas las filas; `migrateV6.test.ts` y `migrateV7.test.ts` hacen lo mismo desde la 1.1.0/1.2.0 y la 1.3.0.
 
 ## APIs
 

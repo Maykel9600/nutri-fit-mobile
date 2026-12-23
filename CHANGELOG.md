@@ -2,6 +2,34 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones según [SemVer](https://semver.org/lang/es/).
 
+## [1.4.0] - 2026-12-23
+
+Funciones que ofrecen otras apps de nutrición y fuerza y que aquí faltaban ([comparativa](docs/v1.4.0-comparativa.md)).
+
+### Añadido
+
+- **Peso y medidas** (desde Hoy): registro diario, tendencia que suaviza las subidas y bajadas de la báscula, ritmo semanal, peso objetivo y cinco medidas corporales con su gráfico.
+- **Gasto calórico medido:** con 14 días de diario y pesajes calcula lo que gastas de verdad, con su margen de error, y propone un objetivo nuevo. Nunca se aplica solo y se puede volver a la fórmula.
+- **Rutinas:** series y repeticiones objetivo por ejercicio, en tu orden, con cinco plantillas. Un entreno terminado también se puede guardar como rutina.
+- **Progresión:** al empezar un ejercicio de una rutina propone peso y repeticiones a partir de la última vez, y explica por qué.
+- **Descanso entre series:** cuenta atrás con ±15 s y vibración al acabar. La duración se elige en Ajustes.
+- **Evolución de cada ejercicio** (1RM estimado, repeticiones o minutos) y **series por músculo** de la semana.
+- **Lista de la compra** a partir del plan de comidas, para 1, 3 o 7 días. Admite cosas añadidas a mano y se puede compartir.
+- **Entrada rápida:** apuntar calorías y macros sin buscar un alimento.
+- **Fibra** en el diario, las recetas y los alimentos propios, con aviso de cuántos alimentos no la indican.
+- **Ayuno nocturno** de 12, 14 o 16 horas, solo para adultos y con sus precauciones.
+- **Exportar a CSV** el diario, los entrenos y las medidas.
+
+### Cambiado
+
+- Con un IMC inferior a 18,5 ya no se aplica déficit de calorías.
+- Cambiar el peso en Perfil lo apunta también en Peso y medidas.
+- La copia de seguridad incluye todo lo nuevo. Las copias desde la 1.1.0 se siguen pudiendo importar.
+
+### Migración de datos
+
+- Esquema SQLite v6 → v7, automático al abrir la app. Solo añade columnas y tablas; antes se guarda una copia local (`nutrifit-backup-v6.db`). La fibra de los registros anteriores se completa solo si se puede calcular sin suponer nada.
+
 ## [1.3.0] - 2026-12-22
 
 ### Añadido
@@ -72,6 +100,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 Primera versión: perfil y calculadora, buscador de alimentos con modo offline, diario, escáner, suplementación orientativa, entrenos, hábitos con racha, resumen semanal y datos de ejemplo.
 
+[1.4.0]: https://github.com/Maykel9600/nutri-fit-mobile/releases/tag/v1.4.0
 [1.3.0]: https://github.com/Maykel9600/nutri-fit-mobile/releases/tag/v1.3.0
 [1.2.0]: https://github.com/Maykel9600/nutri-fit-mobile/releases/tag/v1.2.0
 [1.1.0]: https://github.com/Maykel9600/nutri-fit-mobile/releases/tag/v1.1.0
