@@ -6,6 +6,8 @@ export interface PortionNutrients {
   proteinG: number;
   carbsG: number;
   fatG: number;
+  /** Ausente cuando no consta: nunca se confunde con 0 g. */
+  fiberG?: number;
 }
 
 /** Sin redondear: para sumar ingredientes sin acumular error de redondeo. */
@@ -16,6 +18,7 @@ export function exactNutrients(per100g: NutrientsPer100g, grams: number): Portio
     proteinG: per100g.proteinG * f,
     carbsG: per100g.carbsG * f,
     fatG: per100g.fatG * f,
+    ...(per100g.fiberG === undefined ? {} : { fiberG: per100g.fiberG * f }),
   };
 }
 
@@ -24,6 +27,7 @@ export const roundNutrients = (n: PortionNutrients): PortionNutrients => ({
   proteinG: round1(n.proteinG),
   carbsG: round1(n.carbsG),
   fatG: round1(n.fatG),
+  ...(n.fiberG === undefined ? {} : { fiberG: round1(n.fiberG) }),
 });
 
 /** Nutrientes de una cantidad concreta a partir de los valores por 100 g (o 100 ml). */

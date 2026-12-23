@@ -26,28 +26,28 @@ export function seededRandom(seed: number) {
   };
 }
 
-const food = (key: string, name: string, kcal: number, proteinG: number, carbsG: number, fatG: number): Food => ({
+const food = (key: string, name: string, kcal: number, proteinG: number, carbsG: number, fatG: number, fiberG: number): Food => ({
   id: `custom:demo-${key}`,
   source: 'custom',
   sourceId: `demo-${key}`,
   name,
-  per100g: { kcal, proteinG, carbsG, fatG },
+  per100g: { kcal, proteinG, carbsG, fatG, fiberG },
 });
 
 export const DEMO_FOODS = {
-  oats: food('oats', 'Copos de avena', 372, 13.5, 58.7, 7),
-  yogurt: food('yogurt', 'Yogur griego ligero', 60, 10, 4, 0.5),
-  banana: food('banana', 'Plátano', 89, 1.1, 22.8, 0.3),
-  chicken: food('chicken', 'Pechuga de pollo a la plancha', 165, 31, 0, 3.6),
-  rice: food('rice', 'Arroz blanco cocido', 130, 2.7, 28, 0.3),
-  oil: food('oil', 'Aceite de oliva virgen extra', 884, 0, 0, 100),
-  bread: food('bread', 'Pan integral', 247, 13, 41, 3.4),
-  egg: food('egg', 'Huevo cocido', 155, 13, 1.1, 11),
-  apple: food('apple', 'Manzana', 52, 0.3, 14, 0.2),
-  salmon: food('salmon', 'Salmón al horno', 206, 22, 0, 12),
-  lentils: food('lentils', 'Lentejas cocidas', 116, 9, 20, 0.4),
-  pasta: food('pasta', 'Pasta cocida', 158, 5.8, 31, 0.9),
-  tuna: food('tuna', 'Atún al natural', 116, 26, 0, 1),
+  oats: food('oats', 'Copos de avena', 372, 13.5, 58.7, 7, 10),
+  yogurt: food('yogurt', 'Yogur griego ligero', 60, 10, 4, 0.5, 0),
+  banana: food('banana', 'Plátano', 89, 1.1, 22.8, 0.3, 2.6),
+  chicken: food('chicken', 'Pechuga de pollo a la plancha', 165, 31, 0, 3.6, 0),
+  rice: food('rice', 'Arroz blanco cocido', 130, 2.7, 28, 0.3, 0.4),
+  oil: food('oil', 'Aceite de oliva virgen extra', 884, 0, 0, 100, 0),
+  bread: food('bread', 'Pan integral', 247, 13, 41, 3.4, 7),
+  egg: food('egg', 'Huevo cocido', 155, 13, 1.1, 11, 0),
+  apple: food('apple', 'Manzana', 52, 0.3, 14, 0.2, 2.4),
+  salmon: food('salmon', 'Salmón al horno', 206, 22, 0, 12, 0),
+  lentils: food('lentils', 'Lentejas cocidas', 116, 9, 20, 0.4, 7.9),
+  pasta: food('pasta', 'Pasta cocida', 158, 5.8, 31, 0.9, 1.8),
+  tuna: food('tuna', 'Atún al natural', 116, 26, 0, 1, 0),
 } as const;
 
 type FoodKey = keyof typeof DEMO_FOODS;
@@ -169,6 +169,15 @@ const at = (date: string, hour: number, minute = 0) => {
   d.setHours(hour, minute, 0, 0);
   return d.toISOString();
 };
+
+/** Pesajes de casi todos los días, con el ruido normal y una bajada suave que acaba en `weightKg`. */
+export function demoWeights(today: string, weightKg: number, seed = 7): { date: string; weightKg: number }[] {
+  const rand = seededRandom(seed);
+  return Array.from({ length: DEMO_DAYS }, (_, i) => ({
+    date: addDays(today, i - DEMO_DAYS),
+    weightKg: Math.round((weightKg + (DEMO_DAYS - 1 - i) * 0.06 + (rand() - 0.5) * 0.8) * 10) / 10,
+  })).filter((_, i) => i % 5 !== 3);
+}
 
 const round = (n: number, step: number) => Math.round(n / step) * step;
 

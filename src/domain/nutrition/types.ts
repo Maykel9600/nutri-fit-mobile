@@ -11,6 +11,9 @@ export interface UserProfile {
   weightKg: number;
   activityLevel: ActivityLevel;
   goal: Goal;
+  /** Gasto diario medido con el peso y el diario, si el usuario lo ha aceptado. Sustituye a la fórmula. */
+  measuredTdee?: number;
+  goalWeightKg?: number;
 }
 
 export interface MacroTargets {

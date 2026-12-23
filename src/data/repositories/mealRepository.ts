@@ -1,9 +1,9 @@
 import { getDb } from '@/data/db/client';
-import type { MealEntry, MealType } from '@/domain/diary/types';
+import { isQuickEntry, type MealEntry, type MealType } from '@/domain/diary/types';
 import type { AmountUnit, BaseUnit } from '@/domain/foods/types';
-import { parseSnapshot } from '@/domain/recipes/recipes';
+import { parseSnapshot, snapshotTotals } from '@/domain/recipes/recipes';
 
-interface MealRow {
+export interface MealRow {
   id: string;
   date: string;
   meal: MealType;
@@ -17,15 +17,21 @@ interface MealRow {
   protein_g: number;
   carbs_g: number;
   fat_g: number;
+  fiber_g: number | null;
   recipe_id: string | null;
   snapshot: string | null;
   created_at: string;
 }
 
 const COLUMNS =
-  'id, date, meal, food_id, food_name, grams, base_unit, amount, unit, kcal, protein_g, carbs_g, fat_g, recipe_id, snapshot, created_at';
+  'id, date, meal, food_id, food_name, grams, base_unit, amount, unit, kcal, protein_g, carbs_g, fat_g, fiber_g, recipe_id, snapshot, created_at';
 
-const toEntry = (r: MealRow): MealEntry => ({
+/** Un registro sin alimento ni receta (añadido rápido) lo dice expresamente: la tabla exige un origen. */
+const QUICK = '{"quick":true}';
+
+export const toEntry = (r: MealRow): MealEntry => {
+  const snapshot = parseSnapshot(r.snapshot);
+  return {
   id: r.id,
   date: r.date,
   meal: r.meal,
@@ -39,10 +45,13 @@ const toEntry = (r: MealRow): MealEntry => ({
   proteinG: r.protein_g,
   carbsG: r.carbs_g,
   fatG: r.fat_g,
+  // La copia de una receta anterior a la 1.4.0 ya guardaba la fibra de sus ingredientes.
+  fiberG: r.fiber_g ?? (snapshot ? snapshotTotals(snapshot).fiberG : undefined),
   recipeId: r.recipe_id ?? undefined,
-  snapshot: parseSnapshot(r.snapshot),
+  snapshot,
   createdAt: r.created_at,
-});
+  };
+};
 
 export interface MealRepository {
   listByDate(date: string): Promise<MealEntry[]>;
@@ -61,11 +70,11 @@ export interface MealRepository {
 
 async function insertEntry(db: Awaited<ReturnType<typeof getDb>>, e: MealEntry): Promise<void> {
   await db.runAsync(
-    `INSERT INTO meal_entries (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO meal_entries (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
-       date = excluded.date, meal = excluded.meal, grams = excluded.grams, amount = excluded.amount,
+       date = excluded.date, meal = excluded.meal, food_name = excluded.food_name, grams = excluded.grams, amount = excluded.amount,
        unit = excluded.unit, kcal = excluded.kcal, protein_g = excluded.protein_g, carbs_g = excluded.carbs_g,
-       fat_g = excluded.fat_g, snapshot = excluded.snapshot`,
+       fat_g = excluded.fat_g, fiber_g = excluded.fiber_g, snapshot = excluded.snapshot`,
     [
       e.id,
       e.date,
@@ -80,8 +89,9 @@ async function insertEntry(db: Awaited<ReturnType<typeof getDb>>, e: MealEntry):
       e.proteinG,
       e.carbsG,
       e.fatG,
+      e.fiberG ?? null,
       e.recipeId ?? null,
-      e.snapshot ? JSON.stringify(e.snapshot) : null,
+      e.snapshot ? JSON.stringify(e.snapshot) : isQuickEntry(e) ? QUICK : null,
       e.createdAt,
     ],
   );

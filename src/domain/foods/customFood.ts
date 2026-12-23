@@ -17,6 +17,7 @@ export interface CustomFoodForm {
   protein: string;
   carbs: string;
   fat: string;
+  fiber: string;
   diet: DietInfo;
 }
 
@@ -32,6 +33,7 @@ export const EMPTY_CUSTOM_FOOD: CustomFoodForm = {
   protein: '',
   carbs: '',
   fat: '',
+  fiber: '',
   diet: {},
 };
 
@@ -63,7 +65,7 @@ export function validateCustomFood(form: CustomFoodForm, decimal: DecimalSeparat
   // Factor para pasar lo escrito a valores por 100 g/ml.
   const factor = form.basis === 'per100' ? 1 : size && size > 0 ? 100 / size : 1;
 
-  const nutrient = (field: 'kcal' | 'protein' | 'carbs' | 'fat', max: number, required: boolean) => {
+  const nutrient = (field: 'kcal' | 'protein' | 'carbs' | 'fat' | 'fiber', max: number, required: boolean) => {
     if (!form[field].trim()) {
       if (required) errors[field] = msg('error.required');
       return 0;
@@ -82,6 +84,7 @@ export function validateCustomFood(form: CustomFoodForm, decimal: DecimalSeparat
   const proteinG = nutrient('protein', 100, false);
   const carbsG = nutrient('carbs', 100, false);
   const fatG = nutrient('fat', 100, false);
+  const fiberG = nutrient('fiber', 100, false);
   // Los líquidos densos pesan más de 100 g por 100 ml: la suma solo se comprueba en gramos.
   if (form.servingKind !== 'ml' && !errors.protein && !errors.carbs && !errors.fat && proteinG + carbsG + fatG > 100.5) {
     errors.fat = msg('error.macrosOver100');
@@ -95,7 +98,7 @@ export function validateCustomFood(form: CustomFoodForm, decimal: DecimalSeparat
     food: {
       name,
       brand: form.brand.trim() || undefined,
-      per100g: { kcal, proteinG, carbsG, fatG },
+      per100g: { kcal, proteinG, carbsG, fatG, ...(form.fiber.trim() ? { fiberG } : {}) },
       servingG: size!,
       baseUnit: form.servingKind === 'ml' ? 'ml' : 'g',
       servingUnit,
@@ -117,6 +120,7 @@ export function customFoodToForm(food: Food, fmt: (n: number) => string): Custom
     protein: fmt(food.per100g.proteinG),
     carbs: fmt(food.per100g.carbsG),
     fat: fmt(food.per100g.fatG),
+    fiber: food.per100g.fiberG === undefined ? '' : fmt(food.per100g.fiberG),
     diet: food.diet ?? {},
   };
 }

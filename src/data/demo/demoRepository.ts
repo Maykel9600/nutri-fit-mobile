@@ -2,7 +2,7 @@ import { getDb } from '@/data/db/client';
 import { addDays } from '@/domain/diary/dates';
 import type { Locale } from '@/i18n/i18n';
 
-import { DEMO_DAYS, generateDemoData } from './demoGenerator';
+import { DEMO_DAYS, demoWeights, generateDemoData } from './demoGenerator';
 
 export interface DemoLoadResult {
   meals: number;
@@ -20,12 +20,13 @@ export const demoRepository = {
     const row = await db.getFirstAsync<{ n: number }>(
       `SELECT (SELECT COUNT(*) FROM meal_entries WHERE id LIKE 'demo-%')
             + (SELECT COUNT(*) FROM workout_sessions WHERE id LIKE 'demo-%')
-            + (SELECT COUNT(*) FROM habit_logs WHERE is_demo = 1) AS n`,
+            + (SELECT COUNT(*) FROM habit_logs WHERE is_demo = 1)
+            + (SELECT COUNT(*) FROM body_logs WHERE is_demo = 1) AS n`,
     );
     return (row?.n ?? 0) > 0;
   },
 
-  async load(opts: { today: string; locale: Locale; targetKcal?: number; waterTargetMl?: number }): Promise<DemoLoadResult> {
+  async load(opts: { today: string; locale: Locale; targetKcal?: number; waterTargetMl?: number; weightKg?: number }): Promise<DemoLoadResult> {
     const db = await getDb();
     const from = addDays(opts.today, -DEMO_DAYS);
     const to = addDays(opts.today, -1);
@@ -53,17 +54,17 @@ export const demoRepository = {
     await db.withTransactionAsync(async () => {
       for (const f of data.foods) {
         await db.runAsync(
-          `INSERT OR IGNORE INTO foods (id, source, source_id, name, kcal_100g, protein_100g, carbs_100g, fat_100g, fetched_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [f.id, f.source, f.sourceId, f.name, f.per100g.kcal, f.per100g.proteinG, f.per100g.carbsG, f.per100g.fatG, now],
+          `INSERT OR IGNORE INTO foods (id, source, source_id, name, kcal_100g, protein_100g, carbs_100g, fat_100g, fiber_100g, fetched_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [f.id, f.source, f.sourceId, f.name, f.per100g.kcal, f.per100g.proteinG, f.per100g.carbsG, f.per100g.fatG, f.per100g.fiberG ?? null, now],
         );
       }
       for (const m of data.meals) {
         const r = await db.runAsync(
           `INSERT OR IGNORE INTO meal_entries
-             (id, date, meal, food_id, food_name, grams, kcal, protein_g, carbs_g, fat_g, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [m.id, m.date, m.meal, m.foodId, m.foodName, m.grams, m.kcal, m.proteinG, m.carbsG, m.fatG, m.createdAt],
+             (id, date, meal, food_id, food_name, grams, kcal, protein_g, carbs_g, fat_g, fiber_g, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [m.id, m.date, m.meal, m.foodId, m.foodName, m.grams, m.kcal, m.proteinG, m.carbsG, m.fatG, m.fiberG ?? null, m.createdAt],
         );
         result.meals += r.changes;
       }
@@ -82,6 +83,9 @@ export const demoRepository = {
             [set.id, s.id, set.exerciseId, set.setIndex, set.reps, set.weightKg],
           );
         }
+      }
+      for (const w of opts.weightKg ? demoWeights(opts.today, opts.weightKg) : []) {
+        await db.runAsync('INSERT OR IGNORE INTO body_logs (date, weight_kg, is_demo) VALUES (?, ?, 1)', [w.date, w.weightKg]);
       }
       for (const l of data.habitLogs) {
         const r = await db.runAsync(
@@ -102,6 +106,7 @@ export const demoRepository = {
       await db.runAsync(`DELETE FROM workout_sessions WHERE id LIKE 'demo-%'`);
       await db.runAsync(`DELETE FROM meal_entries WHERE id LIKE 'demo-%'`);
       await db.runAsync('DELETE FROM habit_logs WHERE is_demo = 1');
+      await db.runAsync('DELETE FROM body_logs WHERE is_demo = 1');
       await db.runAsync(
         `DELETE FROM foods WHERE id LIKE 'custom:demo-%'
            AND NOT EXISTS (SELECT 1 FROM meal_entries m WHERE m.food_id = foods.id)

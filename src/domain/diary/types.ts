@@ -30,8 +30,13 @@ export interface MealEntry {
   proteinG: number;
   carbsG: number;
   fatG: number;
+  /** Ausente si no consta. */
+  fiberG?: number;
   /** Receta de origen; puede haberse borrado (la copia de `snapshot` sigue completa). */
   recipeId?: string;
   snapshot?: RecipeSnapshot;
   createdAt: string;
 }
+
+/** Calorías apuntadas a mano, sin alimento ni receta detrás. */
+export const isQuickEntry = (e: Pick<MealEntry, 'foodId' | 'snapshot'>) => !e.foodId && !e.snapshot;

@@ -33,6 +33,9 @@ export function calculateTdee(bmr: number, activity: ActivityLevel): number {
   return bmr * ACTIVITY_FACTORS[activity];
 }
 
+/** Gasto según la fórmula, sin tener en cuenta el medido. */
+export const formulaTdee = (p: UserProfile) => calculateTdee(calculateBmr(p), p.activityLevel);
+
 export function calculateBmi(weightKg: number, heightCm: number): number {
   const m = heightCm / 100;
   return weightKg / (m * m);
@@ -86,20 +89,24 @@ export function buildNutritionPlan(profile: UserProfile): NutritionPlan {
   const warnings: Msg[] = [];
 
   const bmr = calculateBmr(profile);
-  const tdee = calculateTdee(bmr, profile.activityLevel);
-  const { kcal, clamped } = calculateTargetKcal(tdee, profile.goal, profile.sex);
+  const tdee = profile.measuredTdee ?? formulaTdee(profile);
+  const bmi = calculateBmi(profile.weightKg, profile.heightCm);
+  // Con bajo peso no se propone comer por debajo del gasto, aunque se elija «perder grasa».
+  const underweight = bmi < 18.5 && profile.goal === 'cut';
+  const goal = underweight ? 'maintain' : profile.goal;
+  if (underweight) warnings.push(msg('plan.warn.underweight'));
+  const { kcal, clamped } = calculateTargetKcal(tdee, goal, profile.sex);
   if (clamped) {
     warnings.push(msg('plan.warn.floor'));
   }
 
-  const bmi = calculateBmi(profile.weightKg, profile.heightCm);
   let referenceWeightKg = profile.weightKg;
   if (bmi >= 30) {
     referenceWeightKg = 25 * (profile.heightCm / 100) ** 2;
     warnings.push(msg('plan.warn.bmi'));
   }
 
-  const { targets, carbsClamped } = calculateMacros(kcal, referenceWeightKg, profile.goal);
+  const { targets, carbsClamped } = calculateMacros(kcal, referenceWeightKg, goal);
   if (carbsClamped) {
     warnings.push(msg('plan.warn.carbs'));
   }

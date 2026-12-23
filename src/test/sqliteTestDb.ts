@@ -10,9 +10,9 @@ export function openTestDb() {
     getFirstAsync: async <T>(sql: string, params: SQLInputValue[] = []) =>
       (db.prepare(sql).get(...params) as T | undefined) ?? null,
     getAllAsync: async <T>(sql: string, params: SQLInputValue[] = []) => db.prepare(sql).all(...params) as T[],
-    runAsync: async (sql: string, params: SQLInputValue[] = []) => {
-      db.prepare(sql).run(...params);
-    },
+    runAsync: async (sql: string, params: SQLInputValue[] = []) => ({
+      changes: Number(db.prepare(sql).run(...params).changes),
+    }),
     withTransactionAsync: async (task: () => Promise<void>) => {
       db.exec('BEGIN');
       try {

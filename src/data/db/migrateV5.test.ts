@@ -37,13 +37,16 @@ describe('migración v4 → v5 sobre SQLite real', () => {
   it('conserva el diario fila a fila y el resto de tablas', async () => {
     const meals = `SELECT ${V4_COLUMNS} FROM meal_entries ORDER BY id`;
     const beforeMeals = await db.getAllAsync(meals);
-    const before = await Promise.all(OTHER_TABLES.map((t) => db.getAllAsync(`SELECT * FROM ${t}`)));
+    const before = await Promise.all(OTHER_TABLES.map((t) => db.getAllAsync<object>(`SELECT * FROM ${t}`)));
     expect(beforeMeals).toHaveLength(2);
 
     await migrate(db);
 
     expect(await db.getAllAsync(meals)).toEqual(beforeMeals);
-    expect(await Promise.all(OTHER_TABLES.map((t) => db.getAllAsync(`SELECT * FROM ${t}`)))).toEqual(before);
+    // Las versiones posteriores añaden columnas: lo que había antes sigue igual.
+    const after = await Promise.all(OTHER_TABLES.map((t) => db.getAllAsync<object>(`SELECT * FROM ${t}`)));
+    expect(after.map((rows) => rows.length)).toEqual(before.map((rows) => rows.length));
+    after.forEach((rows, t) => rows.forEach((row, i) => expect(row).toMatchObject(before[t][i])));
     expect(await db.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: MIGRATIONS.length });
     expect(await db.getAllAsync('PRAGMA foreign_key_check')).toEqual([]);
     expect(await db.getFirstAsync('PRAGMA integrity_check')).toEqual({ integrity_check: 'ok' });

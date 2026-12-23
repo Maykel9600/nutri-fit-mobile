@@ -24,6 +24,17 @@ export function sumNutrients(items: readonly PortionNutrients[]): PortionNutrien
   return { kcal: Math.round(t.kcal), proteinG: round1(t.proteinG), carbsG: round1(t.carbsG), fatG: round1(t.fatG) };
 }
 
+/** Referencia de la EFSA para adultos. */
+export const FIBER_TARGET_G = 25;
+
+/** Fibra del día y cuántos registros no la indican: sin ese dato, un total bajo engañaría. */
+export function fiberSummary(items: readonly PortionNutrients[]): { grams: number; unknown: number } {
+  return {
+    grams: round1(items.reduce((a, i) => a + (i.fiberG ?? 0), 0)),
+    unknown: items.filter((i) => i.fiberG === undefined).length,
+  };
+}
+
 export interface MealGroup {
   meal: MealType;
   entries: MealEntry[];
@@ -146,8 +157,45 @@ export function buildMealEntry({ id, food, grams, amount, unit, meal, date, crea
  */
 export function editMealEntry(entry: MealEntry, next: MealEntry): MealEntry {
   if (next.grams !== entry.grams) return next;
-  const { kcal, proteinG, carbsG, fatG, foodName } = entry;
-  return { ...next, kcal, proteinG, carbsG, fatG, foodName };
+  const { kcal, proteinG, carbsG, fatG, fiberG, foodName } = entry;
+  return { ...next, kcal, proteinG, carbsG, fatG, fiberG, foodName };
+}
+
+export interface QuickForm {
+  name: string;
+  kcal: string;
+  protein: string;
+  carbs: string;
+  fat: string;
+}
+
+export type QuickErrors = Partial<Record<keyof QuickForm, Msg>>;
+const QUICK_LIMITS = { nameMax: 80, kcal: 5000, macro: 500 } as const;
+
+/** Añadido rápido: solo las calorías son obligatorias; los macros vacíos cuentan como 0. */
+export function validateQuick(
+  form: QuickForm,
+  decimal: DecimalSeparator = ',',
+): { ok: true; name: string; nutrients: PortionNutrients } | { ok: false; errors: QuickErrors } {
+  const errors: QuickErrors = {};
+  const name = form.name.trim().replace(/\s+/g, ' ');
+  if (name.length > QUICK_LIMITS.nameMax) errors.name = msg('error.maxChars', { max: QUICK_LIMITS.nameMax });
+  const read = (field: 'kcal' | 'protein' | 'carbs' | 'fat', min: number, max: number) => {
+    if (!form[field].trim()) {
+      if (min > 0) errors[field] = msg('error.required');
+      return 0;
+    }
+    const n = parseDecimal(form[field], decimal);
+    if (n === null) errors[field] = msg('error.number');
+    else if (n < min || n > max) errors[field] = msg('error.range', { min, max });
+    return n ?? 0;
+  };
+  const kcal = Math.round(read('kcal', 1, QUICK_LIMITS.kcal));
+  const proteinG = round1(read('protein', 0, QUICK_LIMITS.macro));
+  const carbsG = round1(read('carbs', 0, QUICK_LIMITS.macro));
+  const fatG = round1(read('fat', 0, QUICK_LIMITS.macro));
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, name, nutrients: { kcal, proteinG, carbsG, fatG } };
 }
 
 /** Copia entradas a otro día como registros nuevos, conservando sus valores y su orden. */

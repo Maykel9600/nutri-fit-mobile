@@ -269,6 +269,69 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX idx_diet_plan_items_food ON diet_plan_items(food_id);
   CREATE INDEX idx_diet_plan_items_recipe ON diet_plan_items(recipe_id);
   `,
+
+  /* v7 (app 1.4.0): progreso corporal, rutinas, ayuno, lista de la compra y fibra. Solo añade.
+     La fibra de lo ya registrado se rellena únicamente si el alimento no ha cambiado desde entonces
+     (mismas kcal para esa cantidad); si no, queda NULL, que significa «no consta». */ `
+  ALTER TABLE profile ADD COLUMN measured_tdee REAL CHECK (measured_tdee BETWEEN 500 AND 10000);
+  ALTER TABLE profile ADD COLUMN goal_weight_kg REAL CHECK (goal_weight_kg > 0);
+
+  ALTER TABLE meal_entries ADD COLUMN fiber_g REAL CHECK (fiber_g >= 0);
+  UPDATE meal_entries SET fiber_g = (
+    SELECT ROUND(f.fiber_100g * meal_entries.grams / 100, 1) FROM foods f
+    WHERE f.id = meal_entries.food_id AND ABS(f.kcal_100g * meal_entries.grams / 100 - meal_entries.kcal) <= 1
+  ) WHERE food_id IS NOT NULL;
+
+  CREATE TABLE body_logs (
+    date TEXT PRIMARY KEY,
+    weight_kg REAL CHECK (weight_kg > 0),
+    waist_cm REAL CHECK (waist_cm > 0),
+    hip_cm REAL CHECK (hip_cm > 0),
+    chest_cm REAL CHECK (chest_cm > 0),
+    arm_cm REAL CHECK (arm_cm > 0),
+    thigh_cm REAL CHECK (thigh_cm > 0),
+    is_demo INTEGER NOT NULL DEFAULT 0,
+    CHECK (COALESCE(weight_kg, waist_cm, hip_cm, chest_cm, arm_cm, thigh_cm) IS NOT NULL)
+  );
+
+  CREATE TABLE routines (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    position INTEGER NOT NULL
+  );
+  CREATE TABLE routine_exercises (
+    routine_id TEXT NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    exercise_id TEXT NOT NULL REFERENCES exercises(id),
+    sets INTEGER NOT NULL CHECK (sets > 0),
+    reps_min INTEGER NOT NULL CHECK (reps_min > 0),
+    reps_max INTEGER NOT NULL CHECK (reps_max >= reps_min),
+    PRIMARY KEY (routine_id, position)
+  );
+  ALTER TABLE workout_sessions ADD COLUMN routine_id TEXT REFERENCES routines(id) ON DELETE SET NULL;
+
+  CREATE TABLE fasts (
+    id TEXT PRIMARY KEY,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    target_hours INTEGER NOT NULL CHECK (target_hours BETWEEN 1 AND 24)
+  );
+  /* Como mucho un ayuno en curso. */
+  CREATE UNIQUE INDEX idx_fasts_active ON fasts(ended_at IS NULL) WHERE ended_at IS NULL;
+
+  CREATE TABLE shopping_items (
+    id TEXT PRIMARY KEY,
+    position INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    food_id TEXT,
+    group_key TEXT NOT NULL CHECK (group_key IN ('protein','carb','veg','fruit','fat','other')),
+    quantity REAL,
+    base_unit TEXT CHECK (base_unit IN ('g','ml')),
+    pieces INTEGER,
+    checked INTEGER NOT NULL DEFAULT 0,
+    from_plan INTEGER NOT NULL DEFAULT 0
+  );
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

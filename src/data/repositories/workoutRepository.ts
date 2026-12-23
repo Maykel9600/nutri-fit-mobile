@@ -15,6 +15,7 @@ interface SessionRow {
   completed: number;
   started_at: string | null;
   finished_at: string | null;
+  routine_id: string | null;
   created_at: string;
 }
 
@@ -29,7 +30,7 @@ interface SetRow {
   muscle_group: string;
 }
 
-const SESSION_COLUMNS = 'id, date, name, completed, started_at, finished_at, created_at';
+const SESSION_COLUMNS = 'id, date, name, completed, started_at, finished_at, created_at, routine_id';
 
 const toSession = (r: SessionRow): WorkoutSession => ({
   id: r.id,
@@ -38,6 +39,7 @@ const toSession = (r: SessionRow): WorkoutSession => ({
   completed: r.completed === 1,
   startedAt: r.started_at ?? r.created_at,
   finishedAt: r.finished_at ?? undefined,
+  routineId: r.routine_id ?? undefined,
 });
 
 const toSet = (r: SetRow): SetWithExercise => ({
@@ -77,6 +79,12 @@ export interface WorkoutRepository {
   getActiveSession(): Promise<WorkoutSession | null>;
   /** Crea una sesión; con `copyFromId` precarga las series de otra como punto de partida. */
   createSession(date: string, copyFromId?: string): Promise<string>;
+  /** Sesión vacía ligada a una rutina: sus ejercicios salen como pendientes. */
+  createFromRoutine(date: string, routine: { id: string; name: string }): Promise<string>;
+  /** Series completadas por grupo muscular entre dos fechas (incluidas). */
+  setsByMuscle(from: string, to: string): Promise<Partial<Record<MuscleGroup, number>>>;
+  /** Todas las series completadas de un ejercicio, de la más antigua a la más reciente. */
+  exerciseSets(exerciseId: string): Promise<HistorySet[]>;
   renameSession(id: string, name: string): Promise<void>;
   finishSession(id: string, name: string): Promise<void>;
   deleteSession(id: string): Promise<WorkoutSession | null>;
@@ -126,7 +134,7 @@ export const workoutRepository: WorkoutRepository = {
     const rows = await db.getAllAsync<
       SessionRow & { sets: number; exercises: number; volume: number; groups: string | null }
     >(
-      `SELECT s.id, s.date, s.name, s.completed, s.started_at, s.finished_at, s.created_at,
+      `SELECT s.id, s.date, s.name, s.completed, s.started_at, s.finished_at, s.created_at, s.routine_id,
          COUNT(w.id) AS sets,
          COUNT(DISTINCT w.exercise_id) AS exercises,
          COALESCE(SUM(w.reps * w.weight_kg), 0) AS volume,
@@ -178,7 +186,8 @@ export const workoutRepository: WorkoutRepository = {
       );
       if (copyFromId) {
         await db.runAsync(
-          'UPDATE workout_sessions SET name = (SELECT name FROM workout_sessions WHERE id = ?) WHERE id = ?',
+          `UPDATE workout_sessions SET (name, routine_id) =
+             (SELECT name, routine_id FROM workout_sessions WHERE id = ?) WHERE id = ?`,
           [copyFromId, id],
         );
         const sets = await db.getAllAsync<{ exercise_id: string; set_index: number; reps: number; weight_kg: number }>(
@@ -194,6 +203,45 @@ export const workoutRepository: WorkoutRepository = {
       }
     });
     return id;
+  },
+
+  async createFromRoutine(date, routine) {
+    const db = await getDb();
+    const id = createId('ws-');
+    const now = new Date().toISOString();
+    await db.runAsync(
+      `INSERT INTO workout_sessions (id, date, name, completed, created_at, started_at, routine_id)
+       VALUES (?, ?, ?, 0, ?, ?, ?)`,
+      [id, date, routine.name, now, now, routine.id],
+    );
+    return id;
+  },
+
+  async setsByMuscle(from, to) {
+    const db = await getDb();
+    const rows = await db.getAllAsync<{ muscle_group: string; n: number }>(
+      `SELECT e.muscle_group, COUNT(*) AS n FROM workout_sets w
+       JOIN exercises e ON e.id = w.exercise_id
+       JOIN workout_sessions s ON s.id = w.session_id
+       WHERE s.completed = 1 AND s.date BETWEEN ? AND ? GROUP BY e.muscle_group`,
+      [from, to],
+    );
+    return Object.fromEntries(rows.map((r) => [r.muscle_group, r.n]));
+  },
+
+  async exerciseSets(exerciseId) {
+    const db = await getDb();
+    const rows = await db.getAllAsync<SetRow & { date: string }>(
+      `SELECT w.id, w.session_id, w.exercise_id, w.set_index, w.reps, w.weight_kg,
+         e.name AS exercise_name, e.muscle_group, s.date
+       FROM workout_sets w
+       JOIN exercises e ON e.id = w.exercise_id
+       JOIN workout_sessions s ON s.id = w.session_id
+       WHERE s.completed = 1 AND w.exercise_id = ?
+       ORDER BY s.date, s.created_at, w.set_index`,
+      [exerciseId],
+    );
+    return rows.map((r) => ({ ...toSet(r), date: r.date }));
   },
 
   async renameSession(id, name) {

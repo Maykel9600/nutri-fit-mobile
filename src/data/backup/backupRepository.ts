@@ -12,6 +12,8 @@ export const BACKUP_TABLES = [
   'recipe_ingredients',
   'meal_entries',
   'exercises',
+  'routines',
+  'routine_exercises',
   'workout_sessions',
   'workout_sets',
   'habits',
@@ -19,14 +21,28 @@ export const BACKUP_TABLES = [
   'diet_prefs',
   'diet_plan_meals',
   'diet_plan_items',
+  'body_logs',
+  'fasts',
+  'shopping_items',
 ] as const;
 type BackupTable = (typeof BACKUP_TABLES)[number];
 
 /** La primera versión con exportación usa el esquema 5. */
 const MIN_SCHEMA = 5;
 
-/** Tablas del esquema 6: una copia de la 1.1.0 o la 1.2.0 no las trae y se restauran vacías. */
-const ADDED_LATER: readonly BackupTable[] = ['diet_prefs', 'diet_plan_meals', 'diet_plan_items'];
+/** Tablas posteriores al esquema 5: una copia más antigua no las trae y se restauran vacías. */
+const ADDED_LATER: readonly BackupTable[] = [
+  // v6
+  'diet_prefs',
+  'diet_plan_meals',
+  'diet_plan_items',
+  // v7
+  'body_logs',
+  'routines',
+  'routine_exercises',
+  'fasts',
+  'shopping_items',
+];
 
 const cell = z.union([z.string(), z.number(), z.null()]);
 const row = z.record(z.string(), cell);

@@ -34,6 +34,7 @@ export interface WorkoutSession {
   completed: boolean;
   startedAt: string;
   finishedAt?: string;
+  routineId?: string;
 }
 
 /** Serie con el nombre del ejercicio ya resuelto (lo que pinta la UI). */

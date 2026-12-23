@@ -33,7 +33,7 @@ it('v5 → v6 conserva todas las filas de la 1.1.0 y la 1.2.0, y deja la aptitud
     lactose_free: null,
     vegetarian: null,
   });
-  expect(await db.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: 6 });
+  expect(await db.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: MIGRATIONS.length });
   expect(await db.getAllAsync('PRAGMA foreign_key_check')).toEqual([]);
   expect(await db.getFirstAsync('PRAGMA integrity_check')).toEqual({ integrity_check: 'ok' });
 });

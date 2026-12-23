@@ -71,7 +71,10 @@ function total(items: readonly Weighed[], factor = 1): PortionNutrients {
       fatG: acc.fatG + n.fatG,
     };
   }, ZERO);
-  return roundNutrients(sum);
+  // La fibra de una receta solo se da si consta en todos sus ingredientes.
+  const known = items.every((i) => i.per100g.fiberG !== undefined || i.grams === 0);
+  const fiberG = items.reduce((a, i) => a + ((i.per100g.fiberG ?? 0) * i.grams * factor) / 100, 0);
+  return roundNutrients(known && items.length > 0 ? { ...sum, fiberG } : sum);
 }
 
 const weigh = (ingredients: readonly RecipeIngredient[]): Weighed[] =>
