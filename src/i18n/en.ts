@@ -543,7 +543,7 @@ export const en: Record<MessageKey, string> = {
   'settings.shareUnavailable': 'This device cannot share files.',
   'settings.importTitle': 'Replace all your data?',
   'settings.importBody':
-    'Backup from {date}: {meals} diary {meals#entry|entries}, {recipes} {recipes#recipe|recipes} and {workouts} {workouts#workout|workouts}. It replaces everything currently in the app and cannot be undone.',
+    'Backup ({date}): {meals} diary {meals#entry|entries}, {recipes} {recipes#recipe|recipes} and {workouts} {workouts#workout|workouts}. It replaces everything currently in the app and cannot be undone.',
   'settings.importConfirm': 'Replace',
   'settings.importDone': 'Backup restored',
   'settings.importError': 'Could not import',

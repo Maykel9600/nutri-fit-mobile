@@ -1,13 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { toDateKey } from '@/domain/diary/dates';
-import { type Routine, TEMPLATE_EXERCISES, TEMPLATES } from '@/domain/workouts/routines';
+import type { Routine } from '@/domain/workouts/routines';
 import { useI18n } from '@/i18n/useI18n';
-import { Chip } from '@/ui/components/Chip';
 import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
+import { TemplateChips } from './TemplateChips';
 import { useRoutineDraft } from './useRoutineDraft';
 import { useExercises, useRoutines, useStartRoutine } from './workoutQueries';
 
@@ -71,16 +71,7 @@ export function RoutinesSection({ busy }: { busy: boolean }) {
       {routines.data.length === 0 ? (
         <>
           <Text style={styles.muted}>{t('routine.none')}</Text>
-          <Text style={styles.muted}>{t('routine.templates')}</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            {TEMPLATES.map((k) => (
-              <Chip
-                key={k}
-                label={t(`routine.template.${k}`)}
-                onPress={() => open({ name: t(`routine.template.${k}`), exercises: TEMPLATE_EXERCISES[k] })}
-              />
-            ))}
-          </ScrollView>
+          <TemplateChips onPick={open} />
         </>
       ) : null}
     </View>
@@ -113,5 +104,4 @@ const useStyles = createStyles((colors) => ({
   muted: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   play: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
   pressed: { opacity: 0.7 },
-  chips: { gap: spacing(2) },
 }));

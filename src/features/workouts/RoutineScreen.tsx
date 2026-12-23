@@ -11,6 +11,7 @@ import { FormField } from '@/ui/components/FormField';
 import { StateView } from '@/ui/components/StateView';
 import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
+import { TemplateChips } from './TemplateChips';
 import { useRoutineDraft } from './useRoutineDraft';
 import { useDeleteRoutine, useExercises, useSaveRoutine } from './workoutQueries';
 
@@ -61,6 +62,7 @@ export function RoutineScreen() {
         error={submitted && errors.name ? m(errors.name) : undefined}
       />
       {draft.exercises.length === 0 ? <Text style={styles.muted}>{t('routine.empty')}</Text> : null}
+      {!draft.id && draft.exercises.length === 0 ? <TemplateChips onPick={draft.start} /> : null}
       {draft.exercises.map((e, index) => {
         const ex = byId.get(e.exerciseId);
         return (

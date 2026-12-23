@@ -62,7 +62,8 @@ export const pointsOf = (logs: readonly BodyLog[], field: BodyField): Point[] =>
     .flatMap((l) => (l[field] === undefined ? [] : [{ date: l.date, value: l[field] }]))
     .sort((a, b) => a.date.localeCompare(b.date));
 
-const SMOOTHING = 0.1;
+/** Con 0,1 la línea iba medio kilo por detrás al adelgazar; con 0,2 un día raro sigue moviéndola solo un quinto. */
+const SMOOTHING = 0.2;
 
 /** Media móvil exponencial. Tras varios días sin pesarse, el dato nuevo pesa más. */
 export function trend(points: readonly Point[]): Point[] {

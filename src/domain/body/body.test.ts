@@ -40,12 +40,12 @@ describe('tendencia', () => {
   it('suaviza un día raro y converge a un peso estable', () => {
     const flat = Array.from({ length: 10 }, (_, i) => ({ date: addDays('2026-12-01', i), value: i === 5 ? 83 : 80 }));
     const line = trend(flat);
-    expect(line[5].value).toBeCloseTo(80.3);
-    expect(line[9].value).toBeLessThan(80.25);
+    expect(line[5].value).toBeCloseTo(80.6);
+    expect(line[9].value).toBeLessThan(80.3);
   });
   it('tras una pausa larga, el dato nuevo pesa más', () => {
     const after = (gap: number) => trend([{ date: '2026-11-01', value: 80 }, { date: addDays('2026-11-01', gap), value: 76 }])[1].value;
-    expect(after(1)).toBeCloseTo(79.6);
+    expect(after(1)).toBeCloseTo(79.2);
     expect(after(30)).toBeLessThan(76.3);
   });
   it('la pendiente sale en kg por semana y exige datos suficientes', () => {

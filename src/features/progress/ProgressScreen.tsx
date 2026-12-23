@@ -51,7 +51,7 @@ export function ProgressScreen() {
       {warnings.map((w) => (
         <Notice key={w.key} tone="warning" text={m(w)} />
       ))}
-      <WeightCard goal={profile?.goalWeightKg} />
+      <WeightCard goal={profile && profile.age >= 18 ? profile.goalWeightKg : undefined} />
       <Button icon="add" label={t('progress.log')} onPress={() => openLog()} />
       {proposal ? <CheckInCard key={`${proposal.after.kcal}-${proposal.profile.weightKg}`} proposal={proposal} /> : null}
       {profile && expenditure ? <ExpenditureCard profile={profile} expenditure={expenditure} /> : null}

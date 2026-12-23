@@ -207,6 +207,12 @@ Tomadas del APK de release en un emulador Android (Pixel, API 36) con los datos 
 |---|---|---|
 | <img src="docs/screenshots/14-plan.png" width="240" alt="Plan de comidas con totales frente al objetivo y el motivo de cada alimento"> | <img src="docs/screenshots/15-sustituir.png" width="240" alt="Equivalentes de un alimento con la cantidad ajustada y la diferencia de macros"> | <img src="docs/screenshots/16-plan-diario.png" width="240" alt="Revisión de cantidades antes de añadir una comida del plan al diario"> |
 
+**Novedades de la 1.4.0:**
+
+| Peso y gasto medido | Rutina con descanso | Lista de la compra |
+|---|---|---|
+| <img src="docs/screenshots/17-progreso.png" width="240" alt="Tendencia de peso con objetivo y propuesta de calorías según el gasto medido"> | <img src="docs/screenshots/18-rutina.png" width="240" alt="Entreno desde una rutina con series objetivo, peso sugerido y cuenta atrás de descanso"> | <img src="docs/screenshots/19-compra.png" width="240" alt="Lista de la compra por secciones generada desde el plan de comidas"> |
+
 ## Aviso
 
 Las fórmulas y pautas de suplementación son estimaciones generales para adultos sanos y se muestran con fines educativos. Consulta con un profesional sanitario antes de cambiar tu dieta o tomar suplementos.

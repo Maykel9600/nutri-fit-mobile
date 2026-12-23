@@ -547,7 +547,7 @@ export const es = {
   'settings.shareUnavailable': 'Este dispositivo no permite compartir archivos.',
   'settings.importTitle': '¿Reemplazar todos tus datos?',
   'settings.importBody':
-    'Copia del {date}: {meals} {meals#registro|registros} en el diario, {recipes} {recipes#receta|recetas} y {workouts} {workouts#entreno|entrenos}. Sustituye todo lo que hay ahora en la app y no se puede deshacer.',
+    'Copia ({date}): {meals} {meals#registro|registros} en el diario, {recipes} {recipes#receta|recetas} y {workouts} {workouts#entreno|entrenos}. Sustituye todo lo que hay ahora en la app y no se puede deshacer.',
   'settings.importConfirm': 'Reemplazar',
   'settings.importDone': 'Copia restaurada',
   'settings.importError': 'No se pudo importar',

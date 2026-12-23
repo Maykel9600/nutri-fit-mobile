@@ -8,7 +8,7 @@ Funciones que ofrecen otras apps de nutrición y fuerza y que aquí faltaban ([c
 
 ### Añadido
 
-- **Peso y medidas** (desde Hoy): registro diario, tendencia que suaviza las subidas y bajadas de la báscula, ritmo semanal, peso objetivo y cinco medidas corporales con su gráfico.
+- **Progreso** (desde Hoy): registro diario, tendencia que suaviza las subidas y bajadas de la báscula, ritmo semanal, peso objetivo y cinco medidas corporales con su gráfico.
 - **Gasto calórico medido:** con 14 días de diario y pesajes calcula lo que gastas de verdad, con su margen de error, y propone un objetivo nuevo. Nunca se aplica solo y se puede volver a la fórmula.
 - **Rutinas:** series y repeticiones objetivo por ejercicio, en tu orden, con cinco plantillas. Un entreno terminado también se puede guardar como rutina.
 - **Progresión:** al empezar un ejercicio de una rutina propone peso y repeticiones a partir de la última vez, y explica por qué.
@@ -23,7 +23,7 @@ Funciones que ofrecen otras apps de nutrición y fuerza y que aquí faltaban ([c
 ### Cambiado
 
 - Con un IMC inferior a 18,5 ya no se aplica déficit de calorías.
-- Cambiar el peso en Perfil lo apunta también en Peso y medidas.
+- Cambiar el peso en Perfil lo apunta también en Progreso.
 - La copia de seguridad incluye todo lo nuevo. Las copias desde la 1.1.0 se siguen pudiendo importar.
 
 ### Migración de datos
