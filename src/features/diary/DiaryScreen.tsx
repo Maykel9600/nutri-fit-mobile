@@ -6,8 +6,8 @@ import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { addDays, toDateKey } from '@/domain/diary/dates';
-import { groupByMeal, type MealGroup, sumNutrients } from '@/domain/diary/diary';
-import type { MealEntry, MealType } from '@/domain/diary/types';
+import { fiberSummary, groupByMeal, type MealGroup, sumNutrients } from '@/domain/diary/diary';
+import { isQuickEntry, type MealEntry, type MealType } from '@/domain/diary/types';
 import { buildNutritionPlan } from '@/domain/nutrition/calculations';
 import { useProfileStore } from '@/features/profile/useProfileStore';
 import { useI18n } from '@/i18n/useI18n';
@@ -91,7 +91,7 @@ export function DiaryScreen() {
         // Solo se animan los cambios del día que se está viendo, no el cambio de día.
         <LayoutAnimationConfig key={date} skipEntering skipExiting>
           <ScrollView contentContainerStyle={styles.content}>
-            <DailyTotalsCard totals={totals} targets={targets} />
+            <DailyTotalsCard totals={totals} targets={targets} fiber={fiberSummary(day.data)} />
             {day.data.length === 0 ? (
               <Text style={styles.emptyHint}>
                 {t(date === today ? 'diary.emptyToday' : 'diary.emptyDay')}
@@ -205,6 +205,7 @@ function MealSection({ group, date, copyFrom, onCopy, busy }: MealSectionProps) 
 function EntryRow({ entry }: { entry: MealEntry }) {
   const { t, num, int, amount, foodName } = useI18n();
   const { amount: qty, unit, grams, baseUnit = 'g', snapshot } = entry;
+  const quick = isQuickEntry(entry);
   const base = `${num(grams)} ${baseUnit}`;
   // «100 g», «2 scoops (60 g)» o «1,5 raciones» (en una receta los gramos mezclan sólidos y líquidos).
   const quantity =
@@ -212,17 +213,18 @@ function EntryRow({ entry }: { entry: MealEntry }) {
   const styles = useStyles();
   return (
     <Pressable
-      onPress={() => router.push({ pathname: snapshot ? '/log-recipe' : '/add-food', params: { entryId: entry.id } })}
+      onPress={() => router.push({ pathname: quick ? '/quick-add' : snapshot ? '/log-recipe' : '/add-food', params: { entryId: entry.id } })}
       style={({ pressed }) => [styles.entry, pressed && styles.pressed]}
       accessibilityRole="button"
       accessibilityHint={t('diary.editHint')}
     >
       <View style={styles.entryInfo}>
         <Text style={styles.entryName} numberOfLines={1}>
-          {foodName({ id: entry.foodId ?? '', name: entry.foodName })}
+          {foodName({ id: entry.foodId ?? '', name: entry.foodName || t('quick.name') })}
         </Text>
         <Text style={styles.entryMeta}>
-          {quantity} · {t('macro.p', { n: num(entry.proteinG) })} · {t('macro.c', { n: num(entry.carbsG) })} ·{' '}
+          {quick ? '' : `${quantity} · `}
+          {t('macro.p', { n: num(entry.proteinG) })} · {t('macro.c', { n: num(entry.carbsG) })} ·{' '}
           {t('macro.f', { n: num(entry.fatG) })}
         </Text>
       </View>

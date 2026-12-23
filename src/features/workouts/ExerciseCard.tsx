@@ -9,6 +9,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
+import { type Progression, type RoutineExercise, suggestProgression } from '@/domain/workouts/routines';
 import {
   parseReps,
   parseWeight,
@@ -32,6 +33,9 @@ interface Props {
   previousReady: boolean;
   prSetIds: ReadonlySet<string>;
   today: string;
+  /** Lo que pide la rutina para este ejercicio. */
+  target?: RoutineExercise;
+  onOpenHistory: () => void;
   onAddSet: (reps: number, weightKg: number) => Promise<unknown>;
   onDeleteSet: (id: string) => void;
   /** Solo para ejercicios añadidos sin series todavía. */
@@ -45,6 +49,8 @@ export function ExerciseCard(props: Props) {
   const { t, dayInline } = i18n;
   const { name, muscleGroup, sets, lastTime, prSetIds, onDeleteSet, onRemove } = props;
   const isCardio = muscleGroup === 'cardio';
+  const { target } = props;
+  const progression = target && suggestProgression(target, lastTime?.sets ?? [], muscleGroup);
   const show = (s: WorkoutSet) => (isCardio ? `${s.reps} min` : formatSet(s, i18n));
 
   return (
@@ -52,6 +58,15 @@ export function ExerciseCard(props: Props) {
       <View style={styles.head}>
         <View style={styles.flex}>
           <Text style={styles.name}>{name}</Text>
+          {target ? (
+            <Text style={styles.target}>
+              {t('routine.target', {
+                sets: target.sets,
+                range: `${target.repsMin === target.repsMax ? target.repsMin : `${target.repsMin}–${target.repsMax}`} ${isCardio ? 'min' : 'reps'}`,
+              })}
+              {sets.length > 0 ? ` · ${sets.length}/${target.sets}` : ''}
+            </Text>
+          ) : null}
           <Text style={styles.muted}>
             {t(`muscle.${muscleGroup}`)}
             {lastTime && lastTime.sets.length > 0
@@ -61,12 +76,24 @@ export function ExerciseCard(props: Props) {
               : ` · ${t('workout.firstTime')}`}
           </Text>
         </View>
+        <Pressable onPress={props.onOpenHistory} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('history.open', { name })}>
+          <Ionicons name="trending-up" size={22} color={colors.primary} />
+        </Pressable>
         {onRemove ? (
           <Pressable onPress={onRemove} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('common.removeName', { name })}>
             <Ionicons name="close" size={22} color={colors.muted} />
           </Pressable>
         ) : null}
       </View>
+
+      {progression && sets.length === 0 ? (
+        <Text style={styles.suggestion}>
+          <Text style={styles.suggestionStrong}>
+            {t('routine.today', { set: formatSet(progression, i18n) })}
+          </Text>{' '}
+          {i18n.m(progression.reason)}
+        </Text>
+      ) : null}
 
       <LayoutAnimationConfig skipEntering>
         {sets.map((s, i) => {
@@ -98,6 +125,7 @@ export function ExerciseCard(props: Props) {
           exerciseName={name}
           sets={sets}
           lastTime={lastTime?.sets ?? []}
+          progression={progression}
           onAdd={props.onAddSet}
         />
       ) : null}
@@ -129,20 +157,24 @@ function AddSetForm({
   exerciseName,
   sets,
   lastTime,
+  progression,
   onAdd,
 }: {
   isCardio: boolean;
   exerciseName: string;
   sets: readonly WorkoutSet[];
   lastTime: readonly WorkoutSet[];
+  progression?: Progression;
   onAdd: Props['onAddSet'];
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const { t, m, input, decimal } = useI18n();
   const toInput = (n: number | undefined) => (n ? input(n) : '');
-  const [weight, setWeight] = useState(() => toInput(suggestNextSet(sets, lastTime)?.weightKg));
-  const [reps, setReps] = useState(() => toInput(suggestNextSet(sets, lastTime)?.reps));
+  // Con rutina, la primera serie parte de lo que toca hoy; las demás, de la que se acaba de hacer.
+  const first = sets.length === 0 && progression ? progression : suggestNextSet(sets, lastTime);
+  const [weight, setWeight] = useState(() => toInput(first?.weightKg));
+  const [reps, setReps] = useState(() => toInput(first?.reps));
   const [error, setError] = useState<{ field: 'weight' | 'reps'; message: string }>();
   const [saving, setSaving] = useState(false);
 
@@ -232,6 +264,9 @@ const useStyles = createStyles((colors) => ({
   flex: { flex: 1 },
   name: { color: colors.text, fontSize: 16, fontWeight: '600' },
   muted: { color: colors.muted, fontSize: 13, marginTop: 2 },
+  target: { color: colors.primary, fontSize: 13, fontWeight: '600', marginTop: 2 },
+  suggestion: { color: colors.muted, fontSize: 13, lineHeight: 18 },
+  suggestionStrong: { color: colors.text, fontWeight: '700' },
   setRow: {
     flexDirection: 'row',
     alignItems: 'center',

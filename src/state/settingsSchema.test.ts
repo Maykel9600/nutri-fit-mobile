@@ -14,18 +14,21 @@ describe('detectLocale', () => {
 
 describe('readSettings', () => {
   it('sin nada guardado sigue al sistema', () => {
-    expect(readSettings(null, 'es')).toEqual({ locale: 'es', theme: 'system', accent: 'green' });
+    expect(readSettings(null, 'es')).toEqual({ locale: 'es', theme: 'system', accent: 'green', restSec: 90 });
   });
   it('lo elegido por el usuario gana al sistema', () => {
     expect(readSettings('{"locale":"en","theme":"light","accent":"pink"}', 'es')).toEqual({
       locale: 'en',
       theme: 'light',
       accent: 'pink',
+      restSec: 90,
     });
   });
   it('un valor dañado no arrastra a los demás', () => {
-    expect(readSettings('{"theme":"dark","accent":"beige"}', 'es')).toEqual({ locale: 'es', theme: 'dark', accent: 'green' });
-    expect(readSettings('{rota', 'en')).toEqual({ locale: 'en', theme: 'system', accent: 'green' });
+    expect(readSettings('{"theme":"dark","accent":"beige"}', 'es')).toEqual({ locale: 'es', theme: 'dark', accent: 'green', restSec: 90 });
+    expect(readSettings('{rota', 'en')).toEqual({ locale: 'en', theme: 'system', accent: 'green', restSec: 90 });
+    expect(readSettings('{"restSec":77}', 'es').restSec).toBe(90);
+    expect(readSettings('{"restSec":0}', 'es').restSec).toBe(0);
     expect(readSettings('null', 'en').accent).toBe('green');
   });
 });

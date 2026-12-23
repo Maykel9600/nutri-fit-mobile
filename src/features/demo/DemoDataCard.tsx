@@ -36,6 +36,7 @@ export function DemoDataCard() {
         locale,
         targetKcal: profile ? buildNutritionPlan(profile).targets.kcal : undefined,
         waterTargetMl: water,
+        weightKg: profile?.weightKg,
       });
     },
     onSuccess: async (r) => {

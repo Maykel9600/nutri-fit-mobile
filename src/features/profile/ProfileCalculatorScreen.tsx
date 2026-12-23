@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -14,10 +15,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { bodyRepository } from '@/data/repositories/bodyRepository';
+import { toDateKey } from '@/domain/diary/dates';
 import { buildNutritionPlan } from '@/domain/nutrition/calculations';
 import type { ActivityLevel, Goal, NutritionPlan, Sex } from '@/domain/nutrition/types';
 import { getSupplementGuide } from '@/domain/supplements/supplements';
 import { DemoDataCard } from '@/features/demo/DemoDataCard';
+import { bodyKeys } from '@/features/progress/progressQueries';
 import { SupplementGuideCard } from '@/features/supplements/SupplementGuideCard';
 import { useI18n } from '@/i18n/useI18n';
 import { FormField } from '@/ui/components/FormField';
@@ -31,6 +35,7 @@ import {
   type FormErrors,
   type ProfileFormValues,
   profileToFormValues,
+  keepMeasured,
   sameProfile,
   validateProfileForm,
 } from './profileSchema';
@@ -65,6 +70,7 @@ function ProfileForm({ onSaved }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const { t, m, input, decimal } = useI18n();
+  const queryClient = useQueryClient();
   const profile = useProfileStore((s) => s.profile);
   const save = useProfileStore((s) => s.save);
 
@@ -78,8 +84,8 @@ function ProfileForm({ onSaved }: Props) {
   // Vista previa en vivo: si el formulario es válido, recalculamos mientras se escribe.
   const draft = useMemo(() => {
     const r = validateProfileForm(values, decimal);
-    return r.ok ? r.data : null;
-  }, [values, decimal]);
+    return r.ok ? keepMeasured(r.data, profile) : null;
+  }, [values, decimal, profile]);
   const plan = useMemo(() => (draft ? buildNutritionPlan(draft) : null), [draft]);
   const guide = useMemo(() => (draft && plan ? getSupplementGuide(draft, plan) : null), [draft, plan]);
   const isDirty = !sameProfile(draft, profile);
@@ -106,7 +112,12 @@ function ProfileForm({ onSaved }: Props) {
     setSaving(true);
     setSaveError(false);
     try {
-      await save(result.data);
+      await save(keepMeasured(result.data, profile));
+      // El peso del perfil también es un registro: así la tendencia empieza sola.
+      if (result.data.weightKg !== profile?.weightKg) {
+        await bodyRepository.saveWeight(toDateKey(new Date()), result.data.weightKg);
+        await queryClient.invalidateQueries({ queryKey: bodyKeys.all });
+      }
       onSaved?.();
     } catch {
       setSaveError(true);
@@ -207,7 +218,14 @@ function ProfileForm({ onSaved }: Props) {
           </Section>
 
           {plan ? (
-            <ResultsCard plan={plan} isPreview={!!profile && isDirty} />
+            <ResultsCard
+              plan={plan}
+              isPreview={!!profile && isDirty}
+              measured={!!draft?.measuredTdee}
+              onUseFormula={
+                profile?.measuredTdee ? () => void save({ ...profile, measuredTdee: undefined }).catch(() => setSaveError(true)) : undefined
+              }
+            />
           ) : (
             <StateView kind="empty" compact message={t('profile.fillIn')} />
           )}
@@ -256,7 +274,15 @@ function Section({
   );
 }
 
-function ResultsCard({ plan, isPreview }: { plan: NutritionPlan; isPreview: boolean }) {
+interface ResultsProps {
+  plan: NutritionPlan;
+  isPreview: boolean;
+  /** El gasto viene del peso y el diario, no de la fórmula. */
+  measured: boolean;
+  onUseFormula?: () => void;
+}
+
+function ResultsCard({ plan, isPreview, measured, onUseFormula }: ResultsProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const { t, m, num, int } = useI18n();
@@ -273,9 +299,15 @@ function ResultsCard({ plan, isPreview }: { plan: NutritionPlan; isPreview: bool
 
       <View style={styles.metaRow}>
         <Meta label={t('profile.bmr')} value={`${int(plan.bmr)} kcal`} />
-        <Meta label="TDEE" value={`${int(plan.tdee)} kcal`} />
+        <Meta label={measured ? t('profile.tdeeMeasured') : 'TDEE'} value={`${int(plan.tdee)} kcal`} />
         <Meta label={t('profile.bmi')} value={num(plan.bmi)} />
       </View>
+
+      {measured && onUseFormula ? (
+        <Pressable onPress={onUseFormula} hitSlop={10} accessibilityRole="button">
+          <Text style={styles.link}>{t('profile.useFormula')}</Text>
+        </Pressable>
+      ) : null}
 
       <View
         style={styles.splitBar}
@@ -348,6 +380,7 @@ const useStyles = createStyles((colors) => ({
   badge: { color: colors.warning, fontSize: 12, fontWeight: '600' },
   kcal: { color: colors.primary, fontSize: 40, fontWeight: '800' },
   kcalUnit: { fontSize: 18, color: colors.muted, fontWeight: '600' },
+  link: { color: colors.primary, fontWeight: '600' },
   metaRow: { flexDirection: 'row', gap: spacing(3) },
   meta: { flex: 1, backgroundColor: colors.bg, borderRadius: radius, padding: spacing(2.5) },
   metaLabel: { color: colors.muted, fontSize: 12 },

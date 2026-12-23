@@ -193,6 +193,13 @@ function FoodForm({ existing }: { existing?: StoredFood }) {
             />
           </View>
         </View>
+        <FormField
+          label={t('custom.fiber')}
+          unit="g"
+          value={form.fiber}
+          onChangeText={(v) => set({ fiber: v })}
+          error={errorOf('fiber')}
+        />
       </View>
 
       <View style={styles.section}>

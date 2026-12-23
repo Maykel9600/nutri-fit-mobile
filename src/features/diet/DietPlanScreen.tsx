@@ -123,6 +123,7 @@ function PlanView({ profile, prefs, plan }: { profile: UserProfile; prefs: DietP
             <PlanMealCard key={m.slot} meal={m} goal={goal} busy={busy} onTogglePin={() => update.mutate(togglePin(m.slot))} />
           ))}
           <Button icon="journal-outline" label={t('diet.logDay')} onPress={() => router.push('/diet-log')} />
+          <Button variant="secondary" icon="cart-outline" label={t('nav.shopping')} onPress={() => router.push('/shopping')} />
         </>
       ) : (
         <Button icon="restaurant-outline" label={t('diet.create')} onPress={() => recalculate(current)} busy={busy} />

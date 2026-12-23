@@ -5,10 +5,14 @@ import { ACCENTS } from '@/ui/theme/tokens';
 
 export const THEME_MODES = ['system', 'light', 'dark'] as const;
 
+/** Descanso tras cada serie, en segundos; 0 lo desactiva. */
+export const REST_OPTIONS = [0, 60, 90, 120, 180] as const;
+
 export const settingsSchema = z.object({
   locale: z.enum(LOCALES),
   theme: z.enum(THEME_MODES),
   accent: z.enum(ACCENTS),
+  restSec: z.literal(REST_OPTIONS),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
@@ -35,10 +39,11 @@ export function readSettings(json: string | null, systemLocale: Settings['locale
   } catch {
     // Se usan los valores por defecto.
   }
-  const { locale, theme, accent } = settingsSchema.shape;
+  const { locale, theme, accent, restSec } = settingsSchema.shape;
   return {
     locale: locale.catch(systemLocale).parse(raw.locale),
     theme: theme.catch('system').parse(raw.theme),
     accent: accent.catch('green').parse(raw.accent),
+    restSec: restSec.catch(90).parse(raw.restSec),
   };
 }

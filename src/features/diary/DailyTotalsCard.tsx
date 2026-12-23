@@ -1,6 +1,6 @@
 import { Text, View } from 'react-native';
 
-import { dayProgress, type Progress } from '@/domain/diary/diary';
+import { dayProgress, FIBER_TARGET_G, type Progress } from '@/domain/diary/diary';
 import type { PortionNutrients } from '@/domain/foods/portion';
 import type { MacroTargets } from '@/domain/nutrition/types';
 import { useI18n } from '@/i18n/useI18n';
@@ -14,12 +14,13 @@ interface Props {
   targets?: MacroTargets;
   /** Con anillo, para el resumen de Hoy; sin él, compacta para el diario. */
   ring?: boolean;
+  fiber?: { grams: number; unknown: number };
 }
 
-export function DailyTotalsCard({ totals, targets, ring = false }: Props) {
+export function DailyTotalsCard({ totals, targets, ring = false, fiber }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
-  const { t, int } = useI18n();
+  const { t, int, num } = useI18n();
   if (!targets) {
     return (
       <View style={styles.card}>
@@ -46,6 +47,13 @@ export function DailyTotalsCard({ totals, targets, ring = false }: Props) {
       <MacroBar label={t('macro.fat')} progress={p.fat} color={colors.fat} stacked={ring} />
     </>
   );
+  const fiberLine =
+    fiber && totals.kcal > 0 ? (
+      <Text style={styles.fiber}>
+        {t('diary.fiber', { n: num(fiber.grams), target: FIBER_TARGET_G })}
+        {fiber.unknown > 0 ? ` · ${t('diary.fiberUnknown', { n: fiber.unknown })}` : ''}
+      </Text>
+    ) : null;
   const kcalColor = p.kcal.over ? colors.warning : colors.primary;
 
   if (ring) {
@@ -62,6 +70,7 @@ export function DailyTotalsCard({ totals, targets, ring = false }: Props) {
         <View style={styles.ringSide}>
           {remainingText}
           {macros}
+          {fiberLine}
         </View>
       </View>
     );
@@ -79,6 +88,7 @@ export function DailyTotalsCard({ totals, targets, ring = false }: Props) {
       <ProgressBar ratio={p.kcal.ratio} color={kcalColor} height={10} />
 
       <View style={styles.macros}>{macros}</View>
+      {fiberLine}
     </View>
   );
 }
@@ -126,6 +136,7 @@ const useStyles = createStyles((colors) => ({
   remaining: { color: colors.primary, fontWeight: '600' },
   over: { color: colors.warning },
   muted: { color: colors.muted },
+  fiber: { color: colors.muted, fontSize: 12 },
   ringCard: { flexDirection: 'row', alignItems: 'center', gap: spacing(5) },
   ringSide: { flex: 1, gap: spacing(2.5) },
   ringKcal: { color: colors.text, fontSize: 30, fontWeight: '700' },

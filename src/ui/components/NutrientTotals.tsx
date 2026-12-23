@@ -35,6 +35,11 @@ export function NutrientTotals({ nutrients, title }: Props) {
           </View>
         ))}
       </View>
+      {nutrients.fiberG !== undefined ? (
+        <Text style={styles.label}>
+          {t('macro.fiber')}: {num(nutrients.fiberG)} g
+        </Text>
+      ) : null}
     </View>
   );
 }

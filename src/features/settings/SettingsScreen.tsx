@@ -3,17 +3,20 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { type Backup, BackupError, backupRepository, summarizeBackup } from '@/data/backup/backupRepository';
+import { EXPORT_KINDS, type ExportKind } from '@/data/repositories/exportRepository';
 import { isDateKey, toDateKey } from '@/domain/diary/dates';
+import { formatClock } from '@/domain/workouts/routines';
 import { useProfileStore } from '@/features/profile/useProfileStore';
 import { getI18n, LOCALES } from '@/i18n/i18n';
 import { useI18n } from '@/i18n/useI18n';
 import { APP_VERSION } from '@/lib/env';
 import { useSettings } from '@/state/settings';
-import { settingsSchema, THEME_MODES } from '@/state/settingsSchema';
+import { REST_OPTIONS, settingsSchema, THEME_MODES } from '@/state/settingsSchema';
 import { Button } from '@/ui/components/Button';
 import { Segmented } from '@/ui/components/Segmented';
 import { ACCENTS, createStyles, getColors, radius, spacing, useTheme } from '@/ui/theme';
 
+import { shareCsv } from './csvFile';
 import { canShare, pickBackup, saveBackupToFolder, shareBackup } from './backupFile';
 
 const LANGUAGE_NAMES = { es: 'Español', en: 'English' } as const;
@@ -22,7 +25,7 @@ export function SettingsScreen() {
   const styles = useStyles();
   const { scheme } = useTheme();
   const { t } = useI18n();
-  const { locale, theme, accent, update } = useSettings();
+  const { locale, theme, accent, restSec, update } = useSettings();
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -71,13 +74,56 @@ export function SettingsScreen() {
         </View>
       </View>
 
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t('rest.setting')}</Text>
+        <Segmented
+          options={REST_OPTIONS.map((s) => ({ value: String(s), label: s === 0 ? t('rest.off') : formatClock(s) }))}
+          value={String(restSec)}
+          onChange={(v) => update({ restSec: REST_OPTIONS.find((s) => String(s) === v) })}
+          accessibilityLabel={t('rest.setting')}
+        />
+        <Text style={styles.muted}>{t('rest.settingHint')}</Text>
+      </View>
+
       <BackupSection />
+      <CsvSection />
 
       <View style={styles.footer}>
         <Text style={styles.muted}>{t('settings.version', { version: APP_VERSION })}</Text>
         <Text style={[styles.muted, styles.centered]}>{t('settings.disclaimer')}</Text>
       </View>
     </ScrollView>
+  );
+}
+
+function CsvSection() {
+  const styles = useStyles();
+  const i18n = useI18n();
+  const { t } = i18n;
+  const exporting = useMutation({
+    mutationFn: async (kind: ExportKind) => {
+      if (!(await canShare())) return Alert.alert(t('settings.exportError'), t('settings.shareUnavailable'));
+      if (!(await shareCsv(kind, i18n))) Alert.alert(t('csv.empty'));
+    },
+    onError: () => Alert.alert(t('settings.exportError'), t('common.tryAgain')),
+  });
+  const LABELS = { diary: t('csv.diary'), workouts: t('csv.workouts'), body: t('csv.body.button') };
+  return (
+    <View style={styles.card}>
+      <Text style={styles.sectionTitle}>{t('csv.title')}</Text>
+      <Text style={styles.muted}>{t('csv.body')}</Text>
+      {EXPORT_KINDS.map((kind) => (
+        <Button
+          key={kind}
+          variant="secondary"
+          icon="document-text-outline"
+          label={LABELS[kind]}
+          onPress={() => exporting.mutate(kind)}
+          disabled={exporting.isPending}
+          busy={exporting.isPending && exporting.variables === kind}
+        />
+      ))}
+    </View>
   );
 }
 
@@ -89,8 +135,8 @@ function BackupSection() {
 
   const exporting = useMutation({
     mutationFn: async (target: 'share' | 'folder') => {
-      const { locale, theme, accent } = useSettings.getState();
-      const settings = { locale, theme, accent };
+      const { locale, theme, accent, restSec } = useSettings.getState();
+      const settings = { locale, theme, accent, restSec };
       if (target === 'folder') {
         if (await saveBackupToFolder(settings)) Alert.alert(t('settings.exportSaved'));
         return;

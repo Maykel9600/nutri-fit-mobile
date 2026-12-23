@@ -6,17 +6,22 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { toDateKey } from '@/domain/diary/dates';
 import { weekStart, type WeeklySummary } from '@/domain/summary/weekly';
-import { suggestMeal, sumNutrients } from '@/domain/diary/diary';
+import { fiberSummary, suggestMeal, sumNutrients } from '@/domain/diary/diary';
+import { canFast, fastProgress, formatDuration } from '@/domain/fasting/fasting';
 import { buildNutritionPlan } from '@/domain/nutrition/calculations';
 import { DailyTotalsCard } from '@/features/diary/DailyTotalsCard';
 import { useDiaryDay } from '@/features/diary/diaryQueries';
+import { useActiveFast } from '@/features/fasting/fastingQueries';
 import { useHabitsData } from '@/features/habits/habitQueries';
+import { useWeightTrend } from '@/features/progress/progressQueries';
+import { signed } from '@/features/progress/signed';
 import { useProfileStore } from '@/features/profile/useProfileStore';
 import { sessionDisplayName } from '@/features/workouts/sessionName';
 import { useWeeklySummary } from '@/features/summary/summaryQueries';
 import { useActiveWorkout, useWorkoutHistory } from '@/features/workouts/workoutQueries';
 import type { I18n } from '@/i18n/i18n';
 import { useI18n } from '@/i18n/useI18n';
+import { useNow } from '@/lib/useNow';
 import { Button } from '@/ui/components/Button';
 import { Touchable } from '@/ui/components/Touchable';
 import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
@@ -56,7 +61,7 @@ export default function TodayTab() {
         <Text style={styles.title} accessibilityRole="header">
           {t('nav.today')}
         </Text>
-        <DailyTotalsCard totals={totals} targets={targets} ring />
+        <DailyTotalsCard totals={totals} targets={targets} fiber={fiberSummary(day.data ?? [])} ring />
         <Button
           icon="add"
           label={t('diary.addTo', { meal: t(`meal.${meal}`).toLowerCase() })}
@@ -86,6 +91,8 @@ export default function TodayTab() {
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.muted} />
         </Touchable>
+        <WeightCard />
+        {profile && canFast(profile.age) ? <FastingCard /> : null}
         <Touchable
           onPress={() => router.push('/supplements')}
           style={styles.card}
@@ -132,6 +139,50 @@ export default function TodayTab() {
         </Touchable>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function WeightCard() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t, num, dayShort } = useI18n();
+  const { points, current, rate, today } = useWeightTrend();
+  const last = points.at(-1);
+  return (
+    <Touchable onPress={() => router.push('/progress')} style={styles.card} accessibilityRole="button">
+      <Ionicons name="scale-outline" size={26} color={colors.primary} />
+      <View style={styles.flex}>
+        <Text style={styles.cardTitle}>{current === undefined ? t('nav.progress') : t('today.weight', { kg: num(current) })}</Text>
+        <Text style={styles.muted}>
+          {!last
+            ? t('today.weightStart')
+            : rate === undefined
+              ? t('today.weightLast', { day: dayShort(last.date, today).toLowerCase() })
+              : t('today.weightRate', { rate: signed(rate, num) })}
+        </Text>
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+    </Touchable>
+  );
+}
+
+function FastingCard() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { t } = useI18n();
+  const now = useNow(30_000);
+  const fast = useActiveFast().data;
+  return (
+    <Touchable onPress={() => router.push('/fasting')} style={styles.card} accessibilityRole="button">
+      <Ionicons name="timer-outline" size={26} color={fast ? colors.primary : colors.muted} />
+      <View style={styles.flex}>
+        <Text style={styles.cardTitle}>
+          {fast ? t('today.fasting', { time: formatDuration(fastProgress(fast, now).minutes) }) : t('nav.fasting')}
+        </Text>
+        <Text style={styles.muted}>{fast ? t('today.fastingGoal', { n: fast.targetHours }) : t('today.fastingIdle')}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+    </Touchable>
   );
 }
 

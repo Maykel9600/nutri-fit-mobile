@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import type { SetWithExercise, WorkoutSession } from '@/domain/workouts/workouts';
 import { toDateKey } from '@/domain/diary/dates';
@@ -10,14 +10,21 @@ import {
   personalRecordSetIds,
   summarizeSession,
 } from '@/domain/workouts/workouts';
+import { ROUTINE_LIMITS } from '@/domain/workouts/routines';
 import { useI18n } from '@/i18n/useI18n';
+import { Button } from '@/ui/components/Button';
 import { StateView } from '@/ui/components/StateView';
 import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
+import { useSettings } from '@/state/settings';
+
 import { ExerciseCard } from './ExerciseCard';
+import { RestBar } from './RestBar';
 import { sessionDisplayName } from './sessionName';
 import { WorkoutDoneModal, type WorkoutResult } from './WorkoutDoneModal';
-import { usePendingExercises, useWorkoutDraft } from './useWorkoutDraft';
+import { useRestTimer } from './useRestTimer';
+import { useRoutineDraft } from './useRoutineDraft';
+import { usePendingExercises, useSkippedExercises, useWorkoutDraft } from './useWorkoutDraft';
 import {
   useAddSet,
   useDeleteSet,
@@ -26,6 +33,7 @@ import {
   useFinishWorkout,
   usePreviousPerformance,
   useRenameWorkout,
+  useRoutines,
   useWorkoutSession,
 } from './workoutQueries';
 
@@ -54,7 +62,15 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
   const [name, setName] = useState(session.name);
   const [result, setResult] = useState<WorkoutResult>();
   const pendingIds = usePendingExercises(session.id);
-  const { remove: removePending, clear: clearDraft } = useWorkoutDraft();
+  const skippedIds = useSkippedExercises(session.id);
+  const { remove: removePending, skip, clear: clearDraft } = useWorkoutDraft();
+  const restSec = useSettings((s) => s.restSec);
+  const startRest = useRestTimer((s) => s.start);
+  const stopRest = useRestTimer((s) => s.stop);
+  const editRoutine = useRoutineDraft((s) => s.start);
+  const routines = useRoutines();
+  const routine = routines.data?.find((r) => r.id === session.routineId);
+  const targets = new Map(routine?.exercises.map((e) => [e.exerciseId, e]));
   const exercises = useExercises();
 
   const addSet = useAddSet();
@@ -63,13 +79,15 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
   const finish = useFinishWorkout();
   const remove = useDeleteWorkout();
 
-  // Bloques con series + ejercicios añadidos que aún no tienen ninguna.
+  // Primero la rutina, en su orden; después lo hecho por libre y lo añadido que aún no tiene series.
   const blocks = useMemo(() => {
-    const withSets = groupByExercise(sets);
-    const known = new Set(withSets.map((b) => b.exerciseId));
-    const pending = pendingIds.filter((pid) => !known.has(pid)).map((pid) => ({ exerciseId: pid, sets: [] }));
-    return [...withSets, ...pending];
-  }, [sets, pendingIds]);
+    const done = new Map(groupByExercise(sets).map((b) => [b.exerciseId, b.sets]));
+    const planned = (routine?.exercises ?? [])
+      .map((e) => e.exerciseId)
+      .filter((eid) => done.has(eid) || (!session.completed && !skippedIds.includes(eid)));
+    const ids = new Set([...planned, ...done.keys(), ...pendingIds]);
+    return [...ids].map((exerciseId) => ({ exerciseId, sets: done.get(exerciseId) ?? [] }));
+  }, [sets, pendingIds, skippedIds, routine, session.completed]);
 
   const exerciseIds = useMemo(() => blocks.map((b) => b.exerciseId), [blocks]);
   const previous = usePreviousPerformance(session.id, exerciseIds);
@@ -100,6 +118,7 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
       {
         onSuccess: () => {
           clearDraft(session.id);
+          stopRest();
           setResult({ ...summary, name: finalName, records: prIds.size });
         },
         onError: () => Alert.alert(t('common.saveError'), t('common.tryAgain')),
@@ -117,11 +136,30 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
           remove.mutate(session.id, {
             onSuccess: () => {
               clearDraft(session.id);
+              stopRest();
               router.back();
             },
           }),
       },
     ]);
+
+  /** Una rutina con lo que se hizo: mismas series y un rango a partir de esas repeticiones. */
+  const saveAsRoutine = () => {
+    editRoutine({
+      name: name.trim() || derivedName,
+      exercises: blocks.map((b) => {
+        const reps = b.sets.map((s) => s.reps);
+        const repsMin = Math.min(...reps);
+        return {
+          exerciseId: b.exerciseId,
+          sets: Math.min(ROUTINE_LIMITS.setsMax, b.sets.length),
+          repsMin,
+          repsMax: Math.min(ROUTINE_LIMITS.repsMax, Math.max(...reps, repsMin + 2)),
+        };
+      }),
+    });
+    router.push('/routine');
+  };
 
   const finishedInfo = session.completed
     ? session.finishedAt
@@ -132,6 +170,7 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
   return (
     <>
       <Stack.Screen options={{ title: t(session.completed ? 'nav.workout' : 'workout.inProgress') }} />
+      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         style={styles.screen}
         contentContainerStyle={styles.content}
@@ -177,17 +216,31 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
               muscleGroup={info.muscleGroup}
               sets={b.sets}
               lastTime={previous.lastTime.get(b.exerciseId)}
-              previousReady={!previous.isPending}
+              previousReady={!previous.isPending && !routines.isPending}
+              target={targets.get(b.exerciseId)}
+              onOpenHistory={() => router.push({ pathname: '/exercise-history', params: { id: b.exerciseId } })}
               prSetIds={prIds}
               today={today}
               onAddSet={(reps, weightKg) =>
                 addSet.mutateAsync(
                   { sessionId: session.id, exerciseId: b.exerciseId, reps, weightKg },
-                  { onSuccess: () => removePending(session.id, b.exerciseId) },
+                  {
+                    onSuccess: () => {
+                      removePending(session.id, b.exerciseId);
+                      if (!session.completed && info.muscleGroup !== 'cardio') startRest(restSec);
+                    },
+                  },
                 )
               }
               onDeleteSet={(setId) => deleteSet.mutate(setId)}
-              onRemove={b.sets.length === 0 ? () => removePending(session.id, b.exerciseId) : undefined}
+              onRemove={
+                b.sets.length === 0
+                  ? () => {
+                      removePending(session.id, b.exerciseId);
+                      if (targets.has(b.exerciseId)) skip(session.id, b.exerciseId);
+                    }
+                  : undefined
+              }
             />
           );
         })}
@@ -211,12 +264,16 @@ function SessionEditor({ session, sets }: { session: WorkoutSession; sets: SetWi
             <Ionicons name="checkmark-done" size={20} color={colors.onPrimary} />
             <Text style={styles.finishText}>{t('workout.finish')}</Text>
           </Pressable>
+        ) : !routine && sets.length > 0 ? (
+          <Button variant="secondary" icon="bookmark-outline" label={t('routine.saveFrom')} onPress={saveAsRoutine} />
         ) : null}
 
         <Pressable onPress={onDelete} style={styles.delete} accessibilityRole="button">
           <Text style={styles.deleteText}>{t('workout.delete')}</Text>
         </Pressable>
       </ScrollView>
+      {!session.completed ? <RestBar /> : null}
+      </KeyboardAvoidingView>
       {result ? (
         <WorkoutDoneModal
           result={result}

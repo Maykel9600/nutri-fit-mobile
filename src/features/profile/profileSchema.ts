@@ -77,3 +77,21 @@ export const sameProfile = (a: UserProfile | null, b: UserProfile | null): boole
   a.weightKg === b.weightKg &&
   a.activityLevel === b.activityLevel &&
   a.goal === b.goal;
+
+/**
+ * El formulario no edita el gasto medido ni el peso objetivo. El gasto deja de valer si cambia algo de
+ * lo que depende (actividad, sexo, edad o altura); un cambio de peso ya lo recoge la siguiente revisión.
+ */
+export function keepMeasured(next: UserProfile, current: UserProfile | null): UserProfile {
+  if (!current) return next;
+  const valid =
+    next.activityLevel === current.activityLevel &&
+    next.sex === current.sex &&
+    next.age === current.age &&
+    next.heightCm === current.heightCm;
+  return {
+    ...next,
+    goalWeightKg: next.heightCm === current.heightCm ? current.goalWeightKg : undefined,
+    measuredTdee: valid ? current.measuredTdee : undefined,
+  };
+}

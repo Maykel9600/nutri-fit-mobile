@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { habitRepository } from '@/data/repositories/habitRepository';
+import { routineRepository } from '@/data/repositories/routineRepository';
 import { workoutRepository, type HistorySet } from '@/data/repositories/workoutRepository';
 import { recordsByExercise, type ExerciseRecord, type MuscleGroup } from '@/domain/workouts/workouts';
+import type { Routine } from '@/domain/workouts/routines';
 import { habitKeys } from '@/features/habits/habitQueries';
 
 export const workoutKeys = {
@@ -11,6 +13,9 @@ export const workoutKeys = {
   exercises: ['workouts', 'exercises'] as const,
   history: ['workouts', 'history'] as const,
   active: ['workouts', 'active'] as const,
+  routines: ['workouts', 'routines'] as const,
+  weeklySets: (from: string, to: string) => ['workouts', 'weekly-sets', from, to] as const,
+  exerciseSets: (id: string) => ['workouts', 'exercise-sets', id] as const,
   session: (id: string) => ['workouts', 'session', id] as const,
   previous: (sessionId: string, exerciseIds: readonly string[]) =>
     ['workouts', 'previous', sessionId, [...exerciseIds].sort().join(',')] as const,
@@ -79,6 +84,45 @@ function useInvalidateWorkouts() {
       queryClient.invalidateQueries({ queryKey: workoutKeys.all }),
       alsoHabits ? queryClient.invalidateQueries({ queryKey: habitKeys.all }) : undefined,
     ]);
+}
+
+export function useRoutines() {
+  return useQuery({ queryKey: workoutKeys.routines, queryFn: () => routineRepository.list(), ...local });
+}
+
+export function useWeeklySets(from: string, to: string) {
+  return useQuery({
+    queryKey: workoutKeys.weeklySets(from, to),
+    queryFn: () => workoutRepository.setsByMuscle(from, to),
+    ...local,
+  });
+}
+
+export function useExerciseSets(id: string) {
+  return useQuery({
+    queryKey: workoutKeys.exerciseSets(id),
+    queryFn: () => workoutRepository.exerciseSets(id),
+    ...local,
+  });
+}
+
+export function useSaveRoutine() {
+  const invalidate = useInvalidateWorkouts();
+  return useMutation({ mutationFn: (r: Routine) => routineRepository.save(r), onSuccess: () => invalidate() });
+}
+
+export function useDeleteRoutine() {
+  const invalidate = useInvalidateWorkouts();
+  return useMutation({ mutationFn: (id: string) => routineRepository.remove(id), onSuccess: () => invalidate() });
+}
+
+export function useStartRoutine() {
+  const invalidate = useInvalidateWorkouts();
+  return useMutation({
+    mutationFn: ({ date, routine }: { date: string; routine: Routine }) =>
+      workoutRepository.createFromRoutine(date, routine),
+    onSuccess: () => invalidate(),
+  });
 }
 
 export function useStartWorkout() {

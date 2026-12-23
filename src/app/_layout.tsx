@@ -42,6 +42,13 @@ export default function RootLayout() {
         <Stack.Screen name="supplements" options={{ ...header, title: t('nav.supplements') }} />
         <Stack.Screen name="workout/[id]" options={{ ...header, title: t('nav.workout') }} />
         <Stack.Screen name="weekly" options={{ ...header, title: t('nav.weekly') }} />
+        <Stack.Screen name="progress" options={{ ...header, title: t('nav.progress') }} />
+        <Stack.Screen name="body-log" options={{ ...header, title: t('nav.bodyLog') }} />
+        <Stack.Screen name="routine" options={{ ...header, title: t('nav.routine') }} />
+        <Stack.Screen name="exercise-history" options={{ ...header, title: t('nav.exerciseHistory') }} />
+        <Stack.Screen name="fasting" options={{ ...header, title: t('nav.fasting') }} />
+        <Stack.Screen name="shopping" options={{ ...header, title: t('nav.shopping') }} />
+        <Stack.Screen name="quick-add" options={{ ...header, title: t('nav.quickAdd') }} />
         <Stack.Screen name="settings" options={{ ...header, title: t('nav.settings') }} />
         <Stack.Screen
           name="exercise-picker"

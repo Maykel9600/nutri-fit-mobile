@@ -296,6 +296,7 @@ function IdleView({
   onNewFood,
 }: { text: string; onPickQuery: (q: string) => void; canAddRecipe: boolean } & RowHandlers) {
   const { t } = useI18n();
+  const target = useDiaryTarget();
   const startRecipe = useRecipeDraft((s) => s.startNew);
   const custom = useCustomFoods();
   const styles = useStyles();
@@ -331,6 +332,15 @@ function IdleView({
           </View>
         ) : null}
       </View>
+
+      {canAddRecipe ? (
+        <Button
+          variant="secondary"
+          icon="flash-outline"
+          label={t('quick.open')}
+          onPress={() => router.push({ pathname: '/quick-add', params: { meal: target.meal, date: target.date } })}
+        />
+      ) : null}
 
       {recipes.length > 0 ? (
         <View style={styles.section}>

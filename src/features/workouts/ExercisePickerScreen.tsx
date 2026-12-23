@@ -22,6 +22,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { StateView } from "@/ui/components/StateView";
 import { createStyles, radius, spacing, useTheme } from "@/ui/theme";
 
+import { useRoutineDraft } from "./useRoutineDraft";
 import { usePendingExercises, useWorkoutDraft } from "./useWorkoutDraft";
 import {
   useCreateExercise,
@@ -33,7 +34,8 @@ export function ExercisePickerScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const { t, m, exerciseName } = useI18n();
-  const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
+  const { sessionId = '', target } = useLocalSearchParams<{ sessionId?: string; target?: 'routine' }>();
+  const forRoutine = target === 'routine';
   const catalog = useExercises();
   // Nombres del catálogo en el idioma actual: se busca, ordena y comparan duplicados sobre lo que se ve.
   const exercises = useMemo(
@@ -43,9 +45,11 @@ export function ExercisePickerScreen() {
         .sort((a, b) => fold(a.name).localeCompare(fold(b.name))),
     [catalog.data, exerciseName],
   );
-  const session = useWorkoutSession(sessionId);
+  const session = useWorkoutSession(sessionId || undefined);
   const pending = usePendingExercises(sessionId);
   const addPending = useWorkoutDraft((s) => s.add);
+  const routineExercises = useRoutineDraft((s) => s.exercises);
+  const addToRoutine = useRoutineDraft((s) => s.add);
   const create = useCreateExercise();
 
   const [query, setQuery] = useState("");
@@ -55,11 +59,12 @@ export function ExercisePickerScreen() {
 
   const inSession = useMemo(
     () =>
-      new Set([
-        ...(session.data?.sets.map((s) => s.exerciseId) ?? []),
-        ...pending,
-      ]),
-    [session.data, pending],
+      new Set(
+        forRoutine
+          ? routineExercises.map((e) => e.exerciseId)
+          : [...(session.data?.sets.map((s) => s.exerciseId) ?? []), ...pending],
+      ),
+    [forRoutine, routineExercises, session.data, pending],
   );
 
   const filtered = useMemo(() => {
@@ -72,7 +77,8 @@ export function ExercisePickerScreen() {
   }, [exercises, query, group]);
 
   const pick = (exercise: Exercise) => {
-    addPending(sessionId, exercise.id);
+    if (forRoutine) addToRoutine(exercise.id, exercise.muscleGroup);
+    else addPending(sessionId, exercise.id);
     router.back();
   };
 

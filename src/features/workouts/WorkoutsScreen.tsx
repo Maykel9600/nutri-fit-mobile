@@ -12,6 +12,8 @@ import { useI18n } from '@/i18n/useI18n';
 import { StateView } from '@/ui/components/StateView';
 import { createStyles, radius, spacing, useTheme } from '@/ui/theme';
 
+import { MuscleVolumeCard } from './MuscleVolumeCard';
+import { RoutinesSection } from './RoutinesSection';
 import { sessionDisplayName } from './sessionName';
 import { useActiveWorkout, useStartWorkout, useWorkoutHistory } from './workoutQueries';
 
@@ -97,12 +99,16 @@ export function WorkoutsScreen() {
         </View>
       )}
 
+      <RoutinesSection busy={!!active.data} />
+
       <View style={styles.weekCard}>
         <Text style={styles.weekValue}>{week.count}</Text>
         <Text style={styles.muted}>
           {t('workout.weekLine', { n: week.count, sets: week.sets })}
         </Text>
       </View>
+
+      <MuscleVolumeCard from={weekStart(today)} to={today} />
 
       {sessions.length > 0 ? <Text style={styles.section}>{t('workout.history')}</Text> : null}
     </View>
